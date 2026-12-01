@@ -1,0 +1,283 @@
+@import "tailwindcss";
+
+@theme {
+  /* Midnight Navy — warna dasar website (gelap, agar logo mix-blend-screen menyatu). */
+  --color-ink-950: #050b1a;
+  --color-ink-900: #0a1630;
+  --color-ink-800: #0f1f40;
+  --color-ink-700: #172a52;
+
+  /* Aksen biru untuk glow & nebula. */
+  --color-azure-300: #9db4ff;
+  --color-azure-400: #6f8fff;
+  --color-azure-500: #4a6cf7;
+  --color-azure-600: #2f4fd6;
+
+  --color-silver-50: #fafafa;
+  --color-silver-100: #f1f1f3;
+  --color-silver-200: #e2e2e6;
+  --color-silver-300: #c8c8ce;
+  --color-silver-400: #a1a1aa;
+  --color-silver-500: #7c7c85;
+  --color-silver-600: #5a5a62;
+
+  --animate-shimmer: shimmer 10s linear infinite;
+  --animate-float-glow: float-glow 8s ease-in-out infinite;
+  --animate-marquee: marquee 45s linear infinite;
+  --animate-marquee-reverse: marquee 35s linear infinite reverse;
+  --animate-twinkle: twinkle 4s ease-in-out infinite;
+  --animate-scroll-cue: scroll-cue 2s ease-in-out infinite;
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @keyframes twinkle {
+    0%,
+    100% {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes scroll-cue {
+    0% {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    40% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: 200% center;
+    }
+    100% {
+      background-position: -200% center;
+    }
+  }
+
+  @keyframes float-glow {
+    0%,
+    100% {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.85;
+      transform: scale(1.06);
+    }
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-cinzel), ui-serif, Georgia, serif;
+}
+
+/* Teks metallic silver/chrome yang senada dengan logo KINFOLK. */
+@utility text-chrome {
+  background-image: linear-gradient(
+    100deg,
+    #8e8e96 0%,
+    #f4f4f5 22%,
+    #b9b9c0 40%,
+    #ffffff 52%,
+    #9d9da5 70%,
+    #e4e4e7 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Permukaan kartu gelap transparan dengan border silver tipis. */
+@utility surface {
+  background-color: rgb(255 255 255 / 0.03);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+@utility silver-rule {
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 255 255 / 0.35),
+    transparent
+  );
+}
+
+/* Sembunyikan scrollbar pada track geser horizontal (tetap bisa di-scroll). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Track geser horizontal yang tepi kirinya sejajar dengan konten max-w-6xl. */
+@utility track-inset {
+  padding-inline: max(1rem, calc((100vw - 72rem) / 2 + 1.5rem));
+  scroll-padding-inline: max(1rem, calc((100vw - 72rem) / 2 + 1.5rem));
+}
+
+/* Pudar di tepi kiri & kanan untuk marquee. */
+@utility fade-x {
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+    background-color: var(--color-ink-950);
+  }
+
+  body {
+    background-color: var(--color-ink-950);
+    background-image:
+      radial-gradient(
+        ellipse 80% 55% at 50% -5%,
+        rgb(74 108 247 / 0.22),
+        transparent 70%
+      ),
+      radial-gradient(
+        ellipse 55% 45% at 0% 60%,
+        rgb(47 79 214 / 0.12),
+        transparent 70%
+      ),
+      radial-gradient(
+        ellipse 60% 45% at 100% 100%,
+        rgb(157 180 255 / 0.1),
+        transparent 70%
+      ),
+      linear-gradient(180deg, #0a1630 0%, #050b1a 55%, #071029 100%);
+    background-attachment: fixed;
+    color: var(--color-silver-300);
+  }
+
+  ::selection {
+    background-color: rgb(255 255 255 / 0.85);
+    color: var(--color-ink-950);
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(255 255 255 / 0.7);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+  }
+}
+
+/*
+ * Kilau cahaya yang menyapu tulisan logo. Gradien putih dimasker dengan logo
+ * itu sendiri (mask-mode: luminance) sehingga hanya huruf terang yang berkilau,
+ * latar hitamnya tidak.
+ */
+.logo-sweep {
+  background-image: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgb(255 255 255 / 0.9) 50%,
+    transparent 60%
+  );
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  mask-image: url("/images/kinfolk-logo.jpeg");
+  mask-mode: luminance;
+  mask-size: cover;
+  mask-position: center;
+  animation: logo-sweep 7s ease-in-out 1.5s infinite;
+  background-position: 160% 0;
+}
+
+@keyframes logo-sweep {
+  0% {
+    background-position: 160% 0;
+  }
+  35%,
+  100% {
+    background-position: -60% 0;
+  }
+}
+
+/* ------------------------------------------------------------ Kursor kustom */
+/* Kelas ini hanya dipasang oleh <CustomCursor> di perangkat ber-mouse. */
+.has-custom-cursor,
+.has-custom-cursor * {
+  cursor: none !important;
+}
+
+.has-custom-cursor :is(input, textarea, [contenteditable="true"]) {
+  cursor: text !important;
+}
+
+.cursor-sparkle {
+  position: absolute;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 6px 1px rgb(157 180 255 / 0.8);
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(1);
+  animation: cursor-sparkle 750ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.cursor-sparkle-star {
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(135deg, #fff, #c8d4ff);
+  clip-path: polygon(50% 0%, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0% 50%, 39% 39%);
+  filter: drop-shadow(0 0 3px rgb(157 180 255 / 0.9));
+}
+
+@keyframes cursor-sparkle {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(0)
+      rotate(90deg);
+  }
+}
+
+/* Di luar @layer agar mengalahkan class utility animasi. */
+@media (prefers-reduced-motion: reduce) {
+  .logo-sweep {
+    animation: none;
+    background-image: none;
+  }
+
+  .animate-shimmer,
+  .animate-marquee,
+  .animate-marquee-reverse,
+  .animate-twinkle,
+  .animate-scroll-cue,
+  .animate-float-glow {
+    animation: none;
+  }
+}

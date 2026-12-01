@@ -1,0 +1,198 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowUpRight, Gamepad2, Menu, X } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import Logo from "@/components/Logo";
+import ScrollProgress from "@/components/motion/ScrollProgress";
+import { gameLink, navItems } from "@/components/navigation";
+import { cn } from "@/lib/format";
+
+function subscribeToScroll(callback: () => void): () => void {
+  window.addEventListener("scroll", callback, { passive: true });
+  return () => window.removeEventListener("scroll", callback);
+}
+
+function isActivePath(pathname: string, href: string): boolean {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export default function Navbar() {
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const scrolled = useSyncExternalStore(
+    subscribeToScroll,
+    () => window.scrollY > 12,
+    () => false,
+  );
+
+  // Tutup menu dengan Escape & kunci scroll body saat menu mobile terbuka.
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
+  const closeMenu = () => setMenuOpen(false);
+
+  return (
+    <header
+      // Header `fixed` selalu membentuk stacking context sendiri, jadi logo
+      // (mix-blend-screen) hanya bisa menyatu dengan latar milik header ini.
+      // Karena itu header diberi latar solid navy (ink-950) agar hitam logo menyatu.
+      className={cn(
+        "fixed inset-x-0 top-0 z-50 border-b bg-ink-950 transition-colors duration-300",
+        scrolled || menuOpen ? "border-white/10" : "border-transparent",
+      )}
+    >
+      <nav
+        aria-label="Navigasi utama"
+        className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:h-20 sm:px-6"
+      >
+        <Link href="/" onNavigate={closeMenu} aria-label="KINFOLK — Beranda" className="shrink-0">
+          <Logo className="w-28 sm:w-36" priority sizes="(min-width: 640px) 144px, 112px" />
+        </Link>
+
+        {/* Desktop */}
+        <ul className="hidden items-center gap-1 md:flex">
+          {navItems.map((item) => {
+            const active = isActivePath(pathname, item.href);
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "relative rounded-full px-4 py-2 text-sm tracking-wide transition-colors",
+                    active ? "text-white" : "text-silver-400 hover:text-white",
+                  )}
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId="nav-active-pill"
+                      className="absolute inset-0 rounded-full border border-white/15 bg-white/[0.06]"
+                      transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                      aria-hidden
+                    />
+                  ) : null}
+                  <span className="relative">{item.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+          <li className="ml-2">
+            <a
+              href={gameLink.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`${gameLink.label} (tab baru)`}
+              className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full border border-azure-300/40 bg-linear-to-r from-azure-600/40 via-azure-500/30 to-azure-600/40 px-4 py-2 text-sm font-medium text-white shadow-[0_0_20px_rgba(74,108,247,0.35)] transition hover:border-azure-300/80 hover:shadow-[0_0_28px_rgba(111,143,255,0.6)]"
+            >
+              {/* kilau yang melintas */}
+              <span
+                className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 -skew-x-12 bg-linear-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 group-hover:translate-x-[300%]"
+                aria-hidden
+              />
+              <Gamepad2 className="relative size-4" aria-hidden />
+              <span className="relative hidden lg:inline">{gameLink.label}</span>
+              <span className="relative lg:hidden">Game</span>
+              <ArrowUpRight className="relative size-3.5 opacity-70 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+              <span className="sr-only">(dibuka di tab baru)</span>
+            </a>
+          </li>
+        </ul>
+
+        {/* Mobile toggle */}
+        <button
+          type="button"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-expanded={menuOpen}
+          aria-controls="mobile-menu"
+          aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+          className="flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-silver-200 transition hover:border-white/30 md:hidden"
+        >
+          {menuOpen ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
+        </button>
+      </nav>
+
+      {/* Mobile menu */}
+      <AnimatePresence>
+        {menuOpen ? (
+          <motion.div
+            id="mobile-menu"
+            key="mobile-menu"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="overflow-hidden border-t border-white/10 md:hidden"
+          >
+            <ul className="flex flex-col gap-1 px-4 py-4">
+              {navItems.map((item, index) => {
+                const active = isActivePath(pathname, item.href);
+                return (
+                  <motion.li
+                    key={item.href}
+                    initial={{ opacity: 0, x: -12 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.04 * index }}
+                  >
+                    <Link
+                      href={item.href}
+                      onNavigate={closeMenu}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex items-center justify-between rounded-xl px-4 py-3 font-display text-lg tracking-wide transition-colors",
+                        active
+                          ? "border border-white/15 bg-white/[0.06] text-white"
+                          : "border border-transparent text-silver-400 hover:bg-white/[0.04] hover:text-white",
+                      )}
+                    >
+                      {item.label}
+                      {active ? <span className="size-1.5 rounded-full bg-white" aria-hidden /> : null}
+                    </Link>
+                  </motion.li>
+                );
+              })}
+              <motion.li
+                initial={{ opacity: 0, x: -12 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.04 * navItems.length }}
+                className="mt-2"
+              >
+                <a
+                  href={gameLink.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={closeMenu}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-azure-300/40 bg-linear-to-r from-azure-600/40 to-azure-500/20 px-4 py-3 font-display text-lg tracking-wide text-white"
+                >
+                  <span className="flex items-center gap-3">
+                    <Gamepad2 className="size-5" aria-hidden />
+                    {gameLink.label}
+                  </span>
+                  <ArrowUpRight className="size-4 opacity-70" aria-hidden />
+                  <span className="sr-only">(dibuka di tab baru)</span>
+                </a>
+              </motion.li>
+            </ul>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      <ScrollProgress />
+    </header>
+  );
+}

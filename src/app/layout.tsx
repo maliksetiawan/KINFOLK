@@ -1,0 +1,65 @@
+import type { Metadata, Viewport } from "next";
+import { Cinzel, Geist } from "next/font/google";
+import Footer from "@/components/Footer";
+import { LOGO_SRC } from "@/components/Logo";
+import MotionProvider from "@/components/MotionProvider";
+import CustomCursor from "@/components/motion/CustomCursor";
+import Navbar from "@/components/Navbar";
+import { communityProfile } from "@/data/kinfolk-data";
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const cinzel = Cinzel({
+  variable: "--font-cinzel",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  // Isi NEXT_PUBLIC_SITE_URL dengan domain asli saat deploy (mis. https://kinfolk.id).
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  title: {
+    default: "KINFOLK",
+    template: "%s — KINFOLK",
+  },
+  description: communityProfile.shortDescription,
+  icons: {
+    icon: LOGO_SRC,
+    apple: LOGO_SRC,
+  },
+  openGraph: {
+    title: "KINFOLK",
+    description: communityProfile.shortDescription,
+    images: [{ url: LOGO_SRC, width: 1254, height: 1254, alt: "KINFOLK" }],
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#050b1a",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="id" className={`${geistSans.variable} ${cinzel.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col font-sans">
+        <MotionProvider>
+          <a
+            href="#konten"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:text-ink-950"
+          >
+            Lewati ke konten
+          </a>
+          <Navbar />
+          <main id="konten" className="flex-1">
+            {children}
+          </main>
+          <Footer />
+          <CustomCursor />
+        </MotionProvider>
+      </body>
+    </html>
+  );
+}
