@@ -17,7 +17,7 @@ export interface FeatureFlags {
 }
 
 export const features: FeatureFlags = {
-  history: true,
-  activities: true,
-  communityFacts: true,
+  history: false,
+  activities: false,
+  communityFacts: false,
 };
