@@ -1,13 +1,17 @@
+import { features } from "@/config/features";
+
 export interface NavItem {
   href: "/" | "/sejarah" | "/anggota" | "/kegiatan";
   label: string;
+  /** true = halaman masih "Coming Soon" (lihat src/config/features.ts). */
+  soon?: boolean;
 }
 
 export const navItems: NavItem[] = [
   { href: "/", label: "Beranda" },
-  { href: "/sejarah", label: "Sejarah" },
+  { href: "/sejarah", label: "Sejarah", soon: !features.history },
   { href: "/anggota", label: "Anggota" },
-  { href: "/kegiatan", label: "Kegiatan" },
+  { href: "/kegiatan", label: "Kegiatan", soon: !features.activities },
 ];
 
 /** Tautan ke situs luar — dibuka di tab baru. */

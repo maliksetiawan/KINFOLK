@@ -5,6 +5,8 @@ import { memberGroups } from "@/data/kinfolk-data";
 export const metadata: Metadata = {
   title: "Anggota",
   description: "Kenali para Ministers, The Kinfolk Boys, dan The Kinfolk Girls — keluarga besar KINFOLK.",
+  openGraph: { title: "Anggota — KINFOLK", description: "Kenali para Ministers, The Kinfolk Boys, dan The Kinfolk Girls — keluarga besar KINFOLK." },
+  twitter: { card: "summary_large_image", title: "Anggota — KINFOLK", description: "Kenali para Ministers, The Kinfolk Boys, dan The Kinfolk Girls — keluarga besar KINFOLK." },
 };
 
 export default function AnggotaPage() {

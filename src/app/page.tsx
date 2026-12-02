@@ -3,7 +3,9 @@ import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
+  CalendarHeart,
   ChevronDown,
+  History,
   KeyRound,
   MapPin,
   MoveRight,
@@ -12,6 +14,7 @@ import {
   TreeDeciduous,
 } from "lucide-react";
 import CategoryBadge from "@/components/CategoryBadge";
+import { ComingSoonSection } from "@/components/ComingSoon";
 import HeroLogo from "@/components/HeroLogo";
 import CountUp from "@/components/home/CountUp";
 import HeroSparkles from "@/components/home/HeroSparkles";
@@ -19,6 +22,7 @@ import HeroParallax from "@/components/motion/HeroParallax";
 import TiltCard from "@/components/motion/TiltCard";
 import GroupPosters from "@/components/home/GroupPosters";
 import MemberMarquee from "@/components/home/MemberMarquee";
+import SoundtrackSection from "@/components/home/SoundtrackSection";
 import WordMarquee from "@/components/home/WordMarquee";
 import Reveal from "@/components/Reveal";
 import SectionHeading from "@/components/SectionHeading";
@@ -31,8 +35,10 @@ import {
   girls,
   memberGroups,
   ministers,
+  soundtrack,
   timelineEvents,
 } from "@/data/kinfolk-data";
+import { features } from "@/config/features";
 import { cn, formatDate } from "@/lib/format";
 
 const valueIcons = [TreeDeciduous, KeyRound, Sprout] as const;
@@ -66,24 +72,29 @@ export default function HomePage() {
 
           <Reveal delay={0.45} className="mt-10 flex w-full flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
-              href="/sejarah"
+              href={features.history ? "/sejarah" : "/anggota"}
               className="group inline-flex w-full items-center justify-center gap-2 rounded-full bg-linear-to-b from-white to-silver-300 px-7 py-3 text-sm font-semibold text-ink-950 shadow-[0_0_30px_rgba(255,255,255,0.15)] transition hover:shadow-[0_0_40px_rgba(255,255,255,0.3)] sm:w-auto"
             >
-              Kenali Kisah Kami
+              {features.history ? "Kenali Kisah Kami" : "Temui Keluarga"}
               <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
             </Link>
-            <Link
-              href="/anggota"
-              className="inline-flex w-full items-center justify-center rounded-full border border-white/15 bg-white/[0.03] px-7 py-3 text-sm font-medium text-silver-200 transition hover:border-white/35 hover:text-white sm:w-auto"
-            >
-              Temui Keluarga
-            </Link>
-            <Link
-              href="/kegiatan"
-              className="inline-flex w-full items-center justify-center rounded-full border border-white/15 bg-white/[0.03] px-7 py-3 text-sm font-medium text-silver-200 transition hover:border-white/35 hover:text-white sm:w-auto"
-            >
-              Lihat Kegiatan
-            </Link>
+            {features.history ? (
+              <Link
+                href="/anggota"
+                className="inline-flex w-full items-center justify-center rounded-full border border-white/15 bg-white/[0.03] px-7 py-3 text-sm font-medium text-silver-200 transition hover:border-white/35 hover:text-white sm:w-auto"
+              >
+                Temui Keluarga
+              </Link>
+            ) : null}
+            {features.activities ? (
+              <Link
+                href="/kegiatan"
+                className="inline-flex w-full items-center justify-center rounded-full border border-white/15 bg-white/[0.03] px-7 py-3 text-sm font-medium text-silver-200 transition hover:border-white/35 hover:text-white sm:w-auto"
+              >
+                Lihat Kegiatan
+              </Link>
+            ) : null}
+
           </Reveal>
         </HeroParallax>
 
@@ -101,16 +112,17 @@ export default function HomePage() {
       {/* ======================================================= Tentang */}
       <section id="tentang" className="scroll-mt-20 px-4 py-20 sm:px-6 sm:py-28" aria-labelledby="identitas-title">
         <div className="mx-auto max-w-6xl">
-          <div className="grid items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
+          <div className={cn("grid items-center gap-12", features.communityFacts && "lg:grid-cols-[1.1fr_1fr]")}>
             <Reveal>
               <SectionHeading
                 align="left"
                 eyebrow="Tentang Kami"
                 title={<span id="identitas-title">Keluarga yang Kita Pilih</span>}
-                description={communityProfile.description}
+                description={features.communityFacts ? communityProfile.description : communityProfile.shortDescription}
               />
             </Reveal>
 
+            {features.communityFacts ? (
             <Reveal delay={0.1}>
               <dl className="grid grid-cols-2 gap-3 sm:gap-4">
                 {communityProfile.stats.map((stat, index) => (
@@ -133,6 +145,7 @@ export default function HomePage() {
                 ))}
               </dl>
             </Reveal>
+            ) : null}
           </div>
 
           <ul className="mt-16 grid gap-4 md:grid-cols-3">
@@ -201,6 +214,7 @@ export default function HomePage() {
       </section>
 
       {/* ======================================================== Sejarah */}
+      {features.history ? (
       <section className="relative py-20 sm:py-28" aria-labelledby="sejarah-title">
         <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 sm:px-6 md:flex-row md:items-end">
@@ -259,8 +273,17 @@ export default function HomePage() {
           </ol>
         </Reveal>
       </section>
+      ) : (
+        <ComingSoonSection
+          eyebrow={`Sejak ${communityProfile.foundedYear}`}
+          title="Jejak Perjalanan"
+          description="Kisah perjalanan KINFOLK dari awal hingga sekarang sedang kami rangkum — nantikan ceritanya di sini."
+          icon={History}
+        />
+      )}
 
       {/* ======================================================= Kegiatan */}
+      {features.activities ? (
       <section className="relative px-4 py-20 sm:px-6 sm:py-28" aria-labelledby="kegiatan-title">
         <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
         <div className="mx-auto max-w-6xl">
@@ -356,6 +379,16 @@ export default function HomePage() {
           </ul>
         </div>
       </section>
+      ) : (
+        <ComingSoonSection
+          eyebrow="Kegiatan"
+          title="Momen yang Kami Rayakan"
+          description="Galeri gathering, meetup, dan event online KINFOLK sedang disiapkan — foto-foto kebersamaan kami segera tampil di sini."
+          icon={CalendarHeart}
+        />
+      )}
+
+      <SoundtrackSection playlist={soundtrack} />
 
       {/* ============================================================ CTA */}
       <section className="px-4 pb-4 sm:px-6">

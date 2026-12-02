@@ -2,10 +2,11 @@ import type { Metadata, Viewport } from "next";
 import { Cinzel, Geist } from "next/font/google";
 import Footer from "@/components/Footer";
 import { LOGO_SRC } from "@/components/Logo";
+import MusicPlayer from "@/components/MusicPlayer";
 import MotionProvider from "@/components/MotionProvider";
 import CustomCursor from "@/components/motion/CustomCursor";
 import Navbar from "@/components/Navbar";
-import { communityProfile } from "@/data/kinfolk-data";
+import { communityProfile, soundtrack, soundtrackTracks } from "@/data/kinfolk-data";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -30,10 +31,18 @@ export const metadata: Metadata = {
     icon: LOGO_SRC,
     apple: LOGO_SRC,
   },
+  // Gambar preview dibuat oleh file opengraph-image.tsx di tiap route.
   openGraph: {
     title: "KINFOLK",
     description: communityProfile.shortDescription,
-    images: [{ url: LOGO_SRC, width: 1254, height: 1254, alt: "KINFOLK" }],
+    siteName: "KINFOLK",
+    locale: "id_ID",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "KINFOLK",
+    description: communityProfile.shortDescription,
   },
 };
 
@@ -57,6 +66,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {children}
           </main>
           <Footer />
+          <MusicPlayer playlist={soundtrack} tracks={soundtrackTracks} />
           <CustomCursor />
         </MotionProvider>
       </body>

@@ -13,7 +13,7 @@ function subscribe(callback: () => void): () => void {
 }
 
 const INTERACTIVE = "a, button, [role='tab'], [role='button'], label, summary, select";
-const TEXT_INPUT = "input, textarea, [contenteditable='true']";
+const TEXT_INPUT = "input, textarea, [contenteditable='true'], iframe";
 
 const MAX_SPARKLES = 40;
 const TRAIL_DISTANCE = 16;

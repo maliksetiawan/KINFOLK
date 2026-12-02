@@ -18,6 +18,14 @@ const nextConfig: NextConfig = {
         pathname: "/seed/**",
         search: "",
       },
+      // Thumbnail video YouTube (cover soundtrack).
+      {
+        protocol: "https",
+        hostname: "i.ytimg.com",
+        port: "",
+        pathname: "/vi/**",
+        search: "",
+      },
     ],
   },
   turbopack: {

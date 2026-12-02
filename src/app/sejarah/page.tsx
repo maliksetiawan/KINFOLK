@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { History as HistoryIcon } from "lucide-react";
+import { ComingSoonPage } from "@/components/ComingSoon";
+import { features } from "@/config/features";
 import Link from "next/link";
 import { ArrowRight, CalendarClock, KeyRound, Quote, Sparkles, TreeDeciduous, type LucideIcon } from "lucide-react";
 import TiltCard from "@/components/motion/TiltCard";
@@ -19,6 +22,8 @@ import {
 export const metadata: Metadata = {
   title: "Sejarah",
   description: "Perjalanan KINFOLK dari sebuah server kecil hingga menjadi keluarga lintas kota.",
+  openGraph: { title: "Sejarah — KINFOLK", description: "Perjalanan KINFOLK dari sebuah server kecil hingga menjadi keluarga lintas kota." },
+  twitter: { card: "summary_large_image", title: "Sejarah — KINFOLK", description: "Perjalanan KINFOLK dari sebuah server kecil hingga menjadi keluarga lintas kota." },
 };
 
 const symbolIcons: Record<LogoMeaning["symbol"], LucideIcon> = {
@@ -28,6 +33,17 @@ const symbolIcons: Record<LogoMeaning["symbol"], LucideIcon> = {
 };
 
 export default function SejarahPage() {
+  if (!features.history) {
+    return (
+      <ComingSoonPage
+        eyebrow="Sejarah KINFOLK"
+        title="Perjalanan Kami"
+        description="Kisah lengkap perjalanan KINFOLK — dari awal berdiri hingga hari ini — sedang kami tulis bersama para kin. Nantikan ceritanya!"
+        icon={HistoryIcon}
+      />
+    );
+  }
+
   return (
     <>
       <PageHeader

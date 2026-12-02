@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { CalendarHeart as CalendarHeartIcon } from "lucide-react";
+import { ComingSoonPage } from "@/components/ComingSoon";
+import { features } from "@/config/features";
 import { CalendarDays, ChevronDown, Clock, MapPin } from "lucide-react";
 import ActivityGallery from "@/components/ActivityGallery";
 import CategoryBadge, { categoryIcons } from "@/components/CategoryBadge";
@@ -22,6 +25,8 @@ import { formatDate } from "@/lib/format";
 export const metadata: Metadata = {
   title: "Kegiatan",
   description: "Galeri gathering, meetup, dan gaming/online event yang telah dilalui keluarga KINFOLK.",
+  openGraph: { title: "Kegiatan — KINFOLK", description: "Galeri gathering, meetup, dan gaming/online event yang telah dilalui keluarga KINFOLK." },
+  twitter: { card: "summary_large_image", title: "Kegiatan — KINFOLK", description: "Galeri gathering, meetup, dan gaming/online event yang telah dilalui keluarga KINFOLK." },
 };
 
 const categories = Object.keys(activityCategoryInfo) as ActivityCategory[];
@@ -36,6 +41,17 @@ function shortDateParts(isoDate: string): { day: string; month: string; year: st
 }
 
 export default function KegiatanPage() {
+  if (!features.activities) {
+    return (
+      <ComingSoonPage
+        eyebrow="Kegiatan KINFOLK"
+        title="Galeri Kegiatan"
+        description="Dokumentasi gathering, meetup, dan event online KINFOLK sedang kami kumpulkan. Foto dan cerita kebersamaan kami akan segera tampil di sini."
+        icon={CalendarHeartIcon}
+      />
+    );
+  }
+
   const sortedActivities = getActivitiesSortedByDate();
 
   return (

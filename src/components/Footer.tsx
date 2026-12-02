@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
+import { features } from "@/config/features";
 import { gameLink, navItems } from "@/components/navigation";
 import { SocialLinks } from "@/components/SocialIcon";
 import { communityProfile, timelineEvents } from "@/data/kinfolk-data";
@@ -60,7 +61,7 @@ export default function Footer() {
 
       <div className="border-t border-white/5">
         <p className="mx-auto max-w-6xl px-4 py-6 text-center text-xs tracking-wide text-silver-600 sm:px-6">
-          © {communityProfile.foundedYear}–{latestYear} {communityProfile.name}. Dibuat dengan rasa
+          © {features.history ? `${communityProfile.foundedYear}–${latestYear}` : latestYear} {communityProfile.name}. Dibuat dengan rasa
           kekeluargaan.
         </p>
       </div>

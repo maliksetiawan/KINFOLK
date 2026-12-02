@@ -8,6 +8,8 @@
  * simpan file di /public/images/... lalu tulis path-nya, mis. "/images/kegiatan/kopdar-1.jpg".
  */
 
+import soundtrackTracksJson from "./soundtrack-tracks.json";
+
 /* -------------------------------------------------------------------------- */
 /*                                   Types                                    */
 /* -------------------------------------------------------------------------- */
@@ -1031,3 +1033,49 @@ export const activityFaqs: FaqItem[] = [
   },
 ];
 
+
+/* -------------------------------------------------------------------------- */
+/*                                   Musik                                    */
+/* -------------------------------------------------------------------------- */
+
+export interface SoundtrackTrack {
+  /** ID video YouTube (youtube.com/watch?v=<videoId>). */
+  videoId: string;
+  title: string;
+  artist: string;
+}
+
+/**
+ * Daftar lagu playlist (disalin dari YouTube lewat `node scripts/sync-soundtrack.mjs`).
+ * Website mengacak urutannya setiap kali dibuka. Judul/artis boleh dirapikan manual
+ * di soundtrack-tracks.json.
+ */
+export const soundtrackTracks: SoundtrackTrack[] = soundtrackTracksJson;
+
+export interface SoundtrackPlaylist {
+  /** ID dari URL playlist: youtube.com/playlist?list=<id> */
+  id: string;
+  title: string;
+  /** Judul pendek untuk mini player. */
+  shortTitle: string;
+  url: string;
+  /** Gambar cover (thumbnail YouTube). */
+  cover: string;
+  description: string;
+}
+
+/**
+ * Soundtrack website — diputar lewat pemutar resmi YouTube, lagu penuh untuk
+ * semua pengunjung tanpa login. Untuk mengganti playlist, ubah `id`, `url`,
+ * `title`, `cover`, lalu jalankan `node scripts/sync-soundtrack.mjs` (perbarui
+ * juga PLAYLIST_ID di script tersebut).
+ */
+export const soundtrack: SoundtrackPlaylist = {
+  id: "PLVFF0x2OUF9phylfQhB2VfpQTVkU8TjBn",
+  title: "Lagu Ayodance",
+  shortTitle: "Lagu Ayodance",
+  url: "https://www.youtube.com/playlist?list=PLVFF0x2OUF9phylfQhB2VfpQTVkU8TjBn",
+  cover: "https://i.ytimg.com/vi/yd2hNvw9v4E/hqdefault.jpg",
+  description:
+    "Lagu-lagu yang dulu menemani malam-malam dance battle di warnet — sekarang jadi soundtrack setiap kali kin berkumpul. Putar, dan biarkan nostalgianya bicara.",
+};

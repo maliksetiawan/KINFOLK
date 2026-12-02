@@ -87,7 +87,14 @@ export default function Navbar() {
                       aria-hidden
                     />
                   ) : null}
-                  <span className="relative">{item.label}</span>
+                  <span className="relative flex items-center gap-1.5">
+                    {item.label}
+                    {item.soon ? (
+                      <span className="rounded-full border border-azure-300/40 bg-azure-500/15 px-1.5 py-px text-[9px] font-semibold uppercase tracking-wider text-azure-300">
+                        Soon
+                      </span>
+                    ) : null}
+                  </span>
                 </Link>
               </li>
             );
@@ -160,7 +167,14 @@ export default function Navbar() {
                           : "border border-transparent text-silver-400 hover:bg-white/[0.04] hover:text-white",
                       )}
                     >
-                      {item.label}
+                      <span className="flex items-center gap-2">
+                        {item.label}
+                        {item.soon ? (
+                          <span className="rounded-full border border-azure-300/40 bg-azure-500/15 px-2 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-wider text-azure-300">
+                            Soon
+                          </span>
+                        ) : null}
+                      </span>
                       {active ? <span className="size-1.5 rounded-full bg-white" aria-hidden /> : null}
                     </Link>
                   </motion.li>
