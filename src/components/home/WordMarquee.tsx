@@ -1,22 +1,14 @@
 import { Sparkle } from "lucide-react";
 import { cn } from "@/lib/format";
 
-const words = [
-  "Keluarga",
-  "Mabar",
-  "Kopdar",
-  "Turnamen",
-  "Movie Night",
-  "Charity",
-  "Meetup",
-  "Retreat",
-] as const;
+/** Teks yang diulang di strip berjalan. */
+const words = Array.from({ length: 6 }, () => "Kinfolk Area");
 
 function WordRow({ hidden = false }: { hidden?: boolean }) {
   return (
     <ul className="flex shrink-0 items-center" aria-hidden={hidden || undefined}>
       {words.map((word, index) => (
-        <li key={word} className="flex items-center">
+        <li key={index} className="flex items-center">
           <span
             className={cn(
               "px-6 font-display text-2xl font-semibold uppercase tracking-[0.2em] sm:px-10 sm:text-4xl",
