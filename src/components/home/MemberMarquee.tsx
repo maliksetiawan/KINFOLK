@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { memberLabel, type Member } from "@/data/kinfolk-data";
+import Link from "next/link";
+import { memberLabel, memberSlug, type Member } from "@/data/kinfolk-data";
 import { cn } from "@/lib/format";
 
 interface MemberMarqueeProps {
@@ -18,6 +19,15 @@ function MemberRow({ members, hidden = false }: { members: Member[]; hidden?: bo
             key={member.id}
             className="group/card relative aspect-[3/4] w-36 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-ink-800 sm:w-48"
           >
+            {/* prefetch={false}: marquee berisi 56 link yang terus bergerak — tanpa ini Next.js
+                memuat duluan semua halaman profil sekaligus. */}
+            <Link
+              href={`/anggota/${memberSlug(member)}`}
+              prefetch={false}
+              tabIndex={hidden ? -1 : undefined}
+              aria-label={hidden ? undefined : `Lihat profil ${member.name}`}
+              className="absolute inset-0 z-10"
+            />
             <Image
               src={member.avatar}
               alt={hidden ? "" : `Foto ${member.name}`}

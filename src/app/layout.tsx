@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { Cinzel, Geist } from "next/font/google";
 import Footer from "@/components/Footer";
 import { LOGO_SRC } from "@/components/Logo";
+import { Analytics } from "@vercel/analytics/next";
 import MusicPlayer from "@/components/MusicPlayer";
+import IntroSplash from "@/components/motion/IntroSplash";
 import MotionProvider from "@/components/MotionProvider";
 import CustomCursor from "@/components/motion/CustomCursor";
 import Navbar from "@/components/Navbar";
@@ -68,6 +70,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Footer />
           <MusicPlayer playlist={soundtrack} tracks={soundtrackTracks} />
           <CustomCursor />
+          <IntroSplash />
+          <Analytics />
         </MotionProvider>
       </body>
     </html>

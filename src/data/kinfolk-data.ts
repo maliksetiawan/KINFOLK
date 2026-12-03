@@ -56,6 +56,8 @@ export interface Member {
   avatarFocus?: PhotoFocus;
   /** Hanya untuk role "Member": masuk The Kinfolk Boys atau Girls. */
   group?: MemberGroup;
+  /** Opsional — tanggal ulang tahun format "MM-DD" (mis. "08-17") untuk Pojok Ulang Tahun. */
+  birthday?: string;
   bio?: string;
   socials: SocialLink[];
 }
@@ -818,6 +820,63 @@ export function memberLabel(member: Member): string {
   if (member.group === "girls") return "Girls";
   return "Member";
 }
+
+/** Slug URL profil anggota, dari nama: "Reza Adiatama" → "reza-adiatama". */
+export function memberSlug(member: Member): string {
+  return member.name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** Semua anggota yang tampil di website (Ministers → Boys → Girls). */
+export const allMembers: Member[] = [...ministers, ...boys, ...girls];
+
+export function getMemberBySlug(slug: string): Member | undefined {
+  return allMembers.find((member) => memberSlug(member) === slug);
+}
+
+/** Grup tempat anggota berada (untuk tautan balik & warna aksen). */
+export function memberGroupOf(member: Member): MemberGroupSection | undefined {
+  return memberGroups.find((group) => group.members.includes(member));
+}
+
+/** Total anggota KINFOLK (termasuk yang fotonya belum diunggah). */
+export const totalMemberCount = 52;
+
+/* -------------------------------------------------------------------------- */
+/*                         Halaman Gabung (Cara Bergabung)                    */
+/* -------------------------------------------------------------------------- */
+
+export interface JoinStep {
+  title: string;
+  description: string;
+}
+
+export const joinSteps: JoinStep[] = [
+  {
+    title: "Sapa kami",
+    description: "Kirim DM ke Instagram @bykinfolk atau Facebook thekinfolkarea. Ceritakan sedikit tentang dirimu.",
+  },
+  {
+    title: "Kenalan dulu",
+    description: "Salah satu Minister akan menyambut dan mengajakmu ikut ngobrol, mabar, atau nongkrong bareng para kin.",
+  },
+  {
+    title: "Resmi jadi kin",
+    description: "Setelah saling kenal dan cocok, kamu resmi jadi bagian dari keluarga KINFOLK. Selamat datang di rumah!",
+  },
+];
+
+/** Pedoman sederhana komunitas. */
+export const kinCode: string[] = [
+  "Saling menghormati — tidak ada senior atau junior, semua kin setara.",
+  "Sambut anggota baru dengan hangat; kita semua pernah jadi yang baru.",
+  "Jaga obrolan tetap asyik: tanpa SARA, tanpa drama, tanpa menjatuhkan.",
+  "Hadir dan peduli — kebersamaan lebih penting daripada menang.",
+];
 
 export function getActivitiesSortedByDate(): Activity[] {
   return [...activities].sort((a, b) => b.date.localeCompare(a.date));

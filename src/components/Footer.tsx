@@ -38,6 +38,11 @@ export default function Footer() {
               </li>
             ))}
             <li>
+              <Link href="/gabung" className="text-silver-400 transition hover:text-white">
+                Gabung KINFOLK
+              </Link>
+            </li>
+            <li>
               <a
                 href={gameLink.href}
                 target="_blank"

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { memberGroups } from "@/data/kinfolk-data";
+import { totalMemberCount } from "@/data/kinfolk-data";
 import { ogContentType, ogSize, PhotoFan, posterDataUrl, renderPageOg } from "@/lib/og";
 
 export const alt = "Anggota KINFOLK — Ministers, The Kinfolk Boys, dan The Kinfolk Girls";
@@ -14,13 +14,12 @@ const photos = await Promise.all([
   posterDataUrl(join(process.cwd(), "public/membergirl/Poster.jpeg"), "centre").then((src) => ({ name: "Girls", src })),
 ]);
 
-const total = memberGroups.reduce((sum, group) => sum + group.members.length, 0);
 
 export default function Image() {
   return renderPageOg({
     eyebrow: "Keluarga Kami",
     title: "Anggota",
-    description: `${total} kin dalam tiga keluarga kecil — Ministers, Boys, dan Girls.`,
+    description: `${totalMemberCount} kin dalam tiga keluarga kecil — Ministers, Boys, dan Girls.`,
     aside: <PhotoFan photos={photos} />,
   });
 }
