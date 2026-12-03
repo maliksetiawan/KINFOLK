@@ -1,15 +1,15 @@
 -- Buku Tamu KINFOLK
 -- Jalankan sekali di Supabase: Dashboard → SQL Editor → New query → tempel → Run.
 --
--- Alur moderasi: pesan baru masuk dengan approved = false. Ministers menyetujui
--- lewat Table Editor → tabel "guestbook" → centang kolom "approved".
+-- Alur: pesan baru LANGSUNG TAMPIL (approved = true). Untuk menyembunyikan pesan
+-- yang melanggar Kin Code: Table Editor → tabel "guestbook" → ubah "approved" jadi FALSE.
 
 create table if not exists public.guestbook (
   id bigint generated always as identity primary key,
   created_at timestamptz not null default now(),
   name text not null check (char_length(name) between 2 and 40),
   message text not null check (char_length(message) between 3 and 400),
-  approved boolean not null default false
+  approved boolean not null default true
 );
 
 alter table public.guestbook enable row level security;
@@ -21,9 +21,10 @@ create policy "baca pesan yang disetujui"
   to anon
   using (approved = true);
 
--- Pengunjung bisa mengirim pesan, tapi selalu berstatus menunggu moderasi.
+-- Pengunjung bisa mengirim pesan yang langsung tampil.
 drop policy if exists "kirim pesan menunggu moderasi" on public.guestbook;
-create policy "kirim pesan menunggu moderasi"
+drop policy if exists "kirim pesan langsung tampil" on public.guestbook;
+create policy "kirim pesan langsung tampil"
   on public.guestbook for insert
   to anon
-  with check (approved = false);
+  with check (approved = true);

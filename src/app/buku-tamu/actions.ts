@@ -1,5 +1,6 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { insertMessage } from "@/lib/guestbook";
 
 export interface GuestbookState {
@@ -18,7 +19,9 @@ export async function submitGuestbook(_previous: GuestbookState, formData: FormD
   if (message.length < 3 || message.length > 400) return { status: "error", message: "Pesan harus 3–400 karakter." };
 
   const ok = await insertMessage(name, message);
-  return ok
-    ? { status: "success", message: "Terima kasih! Pesanmu akan tampil setelah disetujui para Minister. ✨" }
-    : { status: "error", message: "Maaf, pesan gagal terkirim. Coba lagi sebentar lagi." };
+  if (!ok) return { status: "error", message: "Maaf, pesan gagal terkirim. Coba lagi sebentar lagi." };
+
+  // Segarkan daftar pesan agar pesan baru langsung tampil (tanpa menunggu cache).
+  updateTag("guestbook");
+  return { status: "success", message: "Terima kasih! Pesanmu sudah tampil di buku tamu. ✨" };
 }

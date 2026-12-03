@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ExternalLink, ListMusic, Loader2, Pause, Play, Shuffle, SkipForward, VolumeX, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ExternalLink, ListMusic, Loader2, Pause, Play, Search, Shuffle, SkipForward, VolumeX, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SoundtrackPlaylist, SoundtrackTrack } from "@/data/kinfolk-data";
 import { cn } from "@/lib/format";
 
@@ -43,6 +43,15 @@ function loadYouTubeApi(): Promise<YTNamespace> {
     document.body.appendChild(script);
   });
   return apiPromise;
+}
+
+/** Huruf kecil & tanpa aksen, untuk pencarian yang toleran. */
+function normalize(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
 }
 
 /** Fisher–Yates: urutan acak baru setiap dipanggil. */
@@ -106,6 +115,8 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
   const internalPauseRef = useRef(false);
   const mutedRef = useRef(false);
   const unmutedAtRef = useRef(0);
+  /** Lagu yang harus diputar pertama saat antrean dibuat (dipilih lewat pencarian). */
+  const firstTrackRef = useRef<string | null>(null);
 
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -114,6 +125,7 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
   const [current, setCurrent] = useState(0);
   /** true = diputar tanpa suara karena browser memblokir autoplay bersuara. */
   const [muted, setMuted] = useState(false);
+  const [query, setQuery] = useState("");
   const reduceMotion = useReducedMotion();
 
   const currentTrack = queue[current];
@@ -123,11 +135,17 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
     (autoplay: boolean) => {
       const player = playerRef.current;
       if (!player) return;
-      queueRef.current = shuffle(tracks);
+      const shuffled = shuffle(tracks);
+      // Lagu pilihan dari pencarian (bila ada) diletakkan paling depan.
+      const firstId = firstTrackRef.current;
+      firstTrackRef.current = null;
+      const firstIndex = firstId ? shuffled.findIndex((track) => track.videoId === firstId) : -1;
+      if (firstIndex > 0) shuffled.unshift(...shuffled.splice(firstIndex, 1));
+      queueRef.current = shuffled;
       setQueue(queueRef.current);
       setCurrent(0);
       const ids = queueRef.current.map((track) => track.videoId);
-      if (autoplay) player.loadPlaylist(ids, 0);
+      if (autoplay || firstIndex >= 0) player.loadPlaylist(ids, 0);
       else player.cuePlaylist(ids, 0);
     },
     [tracks],
@@ -223,6 +241,29 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
     if (player.getPlayerState() !== STATE.PLAYING) player.playVideo();
   }, []);
 
+  /** Putar lagu tertentu (dari hasil pencarian). */
+  const playTrack = useCallback(
+    (videoId: string) => {
+      localStorage.setItem(STORAGE_KEY, "on");
+      const player = playerRef.current;
+      if (player && readyRef.current) {
+        if (mutedRef.current) unmute();
+        const index = queueRef.current.findIndex((track) => track.videoId === videoId);
+        if (index >= 0) player.playVideoAt(index);
+        else {
+          firstTrackRef.current = videoId;
+          loadShuffled(true);
+        }
+      } else {
+        // Pemutar belum siap: lagu ini jadi yang pertama saat antrean dibuat.
+        firstTrackRef.current = videoId;
+        void ensurePlayer(true);
+      }
+      setQuery("");
+    },
+    [ensurePlayer, loadShuffled, unmute],
+  );
+
   // Putar otomatis saat halaman dibuka (kecuali pengunjung pernah menjeda), lalu
   // nyalakan suara pada interaksi pertama bila browser memaksa mode senyap.
   useEffect(() => {
@@ -297,6 +338,14 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
   const pillTitle = currentTrack ? currentTrack.title : playlist.shortTitle;
   const pillSubtitle = muted ? "Ketuk untuk suara" : currentTrack ? currentTrack.artist : "Soundtrack";
   const upcoming = queue.slice(current + 1, current + 31);
+  const needle = normalize(query);
+  const results = useMemo(() => {
+    if (!needle) return [];
+    const source = queue.length > 0 ? queue : tracks;
+    return source
+      .filter((track) => normalize(`${track.title} ${track.artist}`).includes(needle))
+      .slice(0, 40);
+  }, [needle, queue, tracks]);
 
   return (
     <div className="fixed bottom-4 right-4 z-[60] flex flex-col items-end sm:bottom-6 sm:right-6">
@@ -390,8 +439,81 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
           ) : null}
         </div>
 
+        {/* Pencarian lagu */}
+        <div className="relative mt-3">
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-silver-500"
+            aria-hidden
+          />
+          <label htmlFor="song-search" className="sr-only">
+            Cari lagu di playlist
+          </label>
+          <input
+            id="song-search"
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && query) {
+                event.stopPropagation();
+                setQuery("");
+              }
+            }}
+            placeholder={`Cari dari ${tracks.length} lagu…`}
+            autoComplete="off"
+            className="w-full rounded-full border border-white/10 bg-white/[0.04] py-2 pl-10 pr-9 text-sm text-silver-100 placeholder:text-silver-600 transition focus:border-white/35 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query ? (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="Hapus pencarian"
+              className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-silver-500 transition hover:bg-white/10 hover:text-white"
+            >
+              <X className="size-3.5" aria-hidden />
+            </button>
+          ) : null}
+        </div>
+
+        {needle ? (
+          <div className="mt-3">
+            <p className="px-1 text-[10px] uppercase tracking-[0.3em] text-silver-500" aria-live="polite">
+              {results.length > 0 ? `${results.length} lagu ditemukan` : "Lagu tidak ditemukan"}
+            </p>
+            {results.length > 0 ? (
+              <ul className="no-scrollbar mt-2 max-h-52 space-y-0.5 overflow-y-auto">
+                {results.map((track) => {
+                  const isCurrent = currentTrack?.videoId === track.videoId;
+                  return (
+                    <li key={track.videoId}>
+                      <button
+                        type="button"
+                        onClick={() => playTrack(track.videoId)}
+                        className={cn(
+                          "flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/[0.06]",
+                          isCurrent && "bg-white/[0.06]",
+                        )}
+                      >
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-silver-300">
+                          {isCurrent && playing ? <Equalizer active /> : <Play className="size-3" aria-hidden />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm text-silver-100">{track.title}</span>
+                          <span className="block truncate text-[11px] text-silver-500">{track.artist}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="px-1 pt-2 text-xs text-silver-500">Coba kata kunci lain, misalnya nama penyanyi.</p>
+            )}
+          </div>
+        ) : null}
+
         {/* Antrean acak */}
-        {upcoming.length > 0 ? (
+        {!needle && upcoming.length > 0 ? (
           <div className="mt-3">
             <p className="px-1 text-[10px] uppercase tracking-[0.3em] text-silver-500">Berikutnya</p>
             <ol className="no-scrollbar mt-2 max-h-44 space-y-0.5 overflow-y-auto">

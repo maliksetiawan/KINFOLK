@@ -101,7 +101,7 @@ export default function GuestbookForm({ enabled }: { enabled: boolean }) {
         {pending ? "Mengirim…" : "Kirim pesan"}
       </button>
       <p className="text-center text-[11px] text-silver-600">
-        Pesan ditinjau para Minister sebelum tampil di halaman ini.
+        Pesan langsung tampil. Pesan yang melanggar Kin Code akan disembunyikan para Minister.
       </p>
     </form>
   );
