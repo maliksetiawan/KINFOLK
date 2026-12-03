@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Sparkles } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import MemberPhoto from "@/components/MemberPhoto";
 import TiltCard from "@/components/motion/TiltCard";
 import { memberLabel, memberSlug, type Member } from "@/data/kinfolk-data";
-import { dayNumber, useToday } from "@/lib/today";
 
 /** Urutan acak tetap (seeded) supaya giliran tidak berurutan sesuai daftar. */
 function seededOrder(length: number): number[] {
@@ -21,37 +20,29 @@ function seededOrder(length: number): number[] {
   return order;
 }
 
-function useCountdownToMidnight(active: boolean): string {
-  const [label, setLabel] = useState("");
-  useEffect(() => {
-    if (!active) return;
-    const tick = () => {
-      const now = new Date();
-      const midnight = new Date(now);
-      midnight.setHours(24, 0, 0, 0);
-      const diff = Math.max(0, midnight.getTime() - now.getTime());
-      const pad = (value: number) => String(value).padStart(2, "0");
-      const h = Math.floor(diff / 3_600_000);
-      const m = Math.floor((diff % 3_600_000) / 60_000);
-      const s = Math.floor((diff % 60_000) / 1000);
-      setLabel(`${pad(h)}:${pad(m)}:${pad(s)}`);
-    };
-    const timer = window.setInterval(tick, 1000);
-    const first = window.setTimeout(tick, 0);
-    return () => {
-      window.clearInterval(timer);
-      window.clearTimeout(first);
-    };
-  }, [active]);
-  return label;
+/** Lama satu giliran sorotan. */
+const SLOT_MS = 10 * 60 * 1000;
+
+function subscribeEverySecond(callback: () => void): () => void {
+  const timer = window.setInterval(callback, 1000);
+  return () => window.clearInterval(timer);
 }
 
-/** Sorotan harian: satu anggota tampil setiap hari, bergantian otomatis untuk semua kin. */
+/** Detik saat ini (berubah tiap detik) — dibaca di browser; saat render server bernilai 0. */
+function useNowSeconds(): number {
+  return useSyncExternalStore(subscribeEverySecond, () => Math.floor(Date.now() / 1000), () => 0);
+}
+
+/** Sorotan bergilir: satu anggota tampil setiap 10 menit, sama untuk semua pengunjung. */
 export default function KinOfTheDay({ members }: { members: Member[] }) {
-  const today = useToday();
+  const nowSeconds = useNowSeconds();
   const order = useMemo(() => seededOrder(members.length), [members.length]);
-  const member = today && members.length > 0 ? members[order[dayNumber(today) % members.length] ?? 0] : undefined;
-  const countdown = useCountdownToMidnight(Boolean(member));
+  const slot = Math.floor((nowSeconds * 1000) / SLOT_MS);
+  const member = nowSeconds > 0 && members.length > 0 ? members[order[slot % members.length] ?? 0] : undefined;
+  const remaining = Math.max(0, Math.ceil(((slot + 1) * SLOT_MS) / 1000) - nowSeconds);
+  const countdown = member
+    ? `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`
+    : "";
 
   return (
     <section className="relative px-4 py-20 sm:px-6 sm:py-28" aria-labelledby="kotd-title">
@@ -64,13 +55,13 @@ export default function KinOfTheDay({ members }: { members: Member[] }) {
         <div>
           <p className="flex items-center gap-3 text-xs font-medium uppercase tracking-[0.35em] text-azure-300">
             <Sparkles className="size-4" aria-hidden />
-            Kin of the Day
+            Kin Spotlight
           </p>
           <h2 id="kotd-title" className="mt-4 font-display text-4xl font-semibold text-chrome sm:text-5xl">
-            Sorotan Hari Ini
+            Sorotan Saat Ini
           </h2>
           <p className="mt-4 max-w-lg text-base leading-relaxed text-silver-400 sm:text-lg">
-            Setiap hari, satu kin mendapat panggungnya sendiri di sini. Mampir lagi besok untuk melihat siapa
+            Setiap 10 menit, satu kin mendapat panggungnya sendiri di sini. Tunggu sebentar untuk melihat siapa
             berikutnya!
           </p>
 
@@ -128,7 +119,7 @@ export default function KinOfTheDay({ members }: { members: Member[] }) {
                 )}
               </AnimatePresence>
               <span className="absolute left-4 top-4 z-10 rounded-full border border-azure-300/40 bg-ink-950/75 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-azure-300 backdrop-blur">
-                ✦ Hari ini
+                ✦ Sorotan
               </span>
             </div>
           </TiltCard>
