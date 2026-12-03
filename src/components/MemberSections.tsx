@@ -1,13 +1,14 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { Search, UserX, X } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import MemberCard from "@/components/MemberCard";
 import TiltCard from "@/components/motion/TiltCard";
 import SectionHeading from "@/components/SectionHeading";
-import type { Member, MemberGroupSection } from "@/data/kinfolk-data";
+import { memberSlug, type Member, type MemberGroupSection } from "@/data/kinfolk-data";
 import { cn } from "@/lib/format";
 
 type GroupFilter = "semua" | MemberGroupSection["id"];
@@ -192,7 +193,13 @@ export default function MemberSections({ groups }: MemberSectionsProps) {
                       transition={{ duration: 0.5, delay: (index % 2) * 0.08, ease: [0.22, 1, 0.36, 1] }}
                     >
                       <TiltCard className="rounded-2xl sm:rounded-3xl">
-                        <MemberCard member={member} sizes="(min-width: 1024px) 320px, 50vw" />
+                        <Link
+                          href={`/anggota/${memberSlug(member)}`}
+                          aria-label={`Lihat profil ${member.name}`}
+                          className="block rounded-2xl sm:rounded-3xl"
+                        >
+                          <MemberCard member={member} sizes="(min-width: 1024px) 320px, 50vw" />
+                        </Link>
                       </TiltCard>
                     </motion.li>
                   ))}

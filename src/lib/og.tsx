@@ -267,10 +267,61 @@ export function ComingSoonBadge() {
   );
 }
 
-/** Tiga foto portrait yang disusun menyerupai kipas. */
-export function PhotoFan({ photos }: { photos: Array<{ src: string; name: string }> }) {
+/** URL dasar situs untuk mengambil aset publik saat gambar dibuat di server. */
+function siteOrigin(): string {
+  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return `http://localhost:${process.env.PORT ?? 3000}`;
+}
+
+/**
+ * Foto portrait anggota (2:3) di-crop 3:4 di sekitar titik wajah. Diambil lewat
+ * URL situs (CDN), karena file /public tidak tersedia di server function Vercel.
+ * Mengembalikan null bila foto tidak bisa diambil.
+ */
+export async function portraitFromPublic(publicPath: string, focusY = 30): Promise<string | null> {
+  try {
+    const response = await fetch(new URL(publicPath, siteOrigin()), { cache: "force-cache" });
+    if (!response.ok) return null;
+    const image = sharp(Buffer.from(await response.arrayBuffer()));
+    const { width = 0, height = 0 } = await image.metadata();
+    const cropHeight = Math.min(height, Math.round((width * 4) / 3));
+    const top = Math.round((height - cropHeight) * (focusY / 100));
+    const buffer = await image
+      .extract({ left: 0, top, width, height: cropHeight })
+      .resize({ width: 330, height: 440 })
+      .jpeg({ quality: 82 })
+      .toBuffer();
+    return `data:image/jpeg;base64,${buffer.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+/** Tiga foto portrait yang disusun menyerupai kipas (atau satu kartu besar dengan `single`). */
+export function PhotoFan({ photos, single = false }: { photos: Array<{ src: string; name: string }>; single?: boolean }) {
   const rotations = [-9, 0, 9];
   const offsets = [-120, 0, 120];
+  const first = photos[0];
+  if (single && first) {
+    return (
+      <div
+        style={{
+          display: "flex",
+          width: 300,
+          height: 400,
+          borderRadius: 28,
+          overflow: "hidden",
+          border: "2px solid rgba(255,255,255,0.4)",
+          transform: "rotate(4deg)",
+          boxShadow: "0 30px 80px rgba(47,79,214,0.5)",
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- Satori hanya mendukung <img> */}
+        <img src={first.src} width={300} height={400} alt="" />
+      </div>
+    );
+  }
   return (
     <div style={{ display: "flex", position: "relative", width: 400, height: 420 }}>
       {[0, 2, 1].map((index) => {

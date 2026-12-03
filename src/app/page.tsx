@@ -17,7 +17,9 @@ import CategoryBadge from "@/components/CategoryBadge";
 import { ComingSoonSection } from "@/components/ComingSoon";
 import HeroLogo from "@/components/HeroLogo";
 import CountUp from "@/components/home/CountUp";
+import BirthdayCorner from "@/components/home/BirthdayCorner";
 import HeroSparkles from "@/components/home/HeroSparkles";
+import KinOfTheDay from "@/components/home/KinOfTheDay";
 import HeroParallax from "@/components/motion/HeroParallax";
 import TiltCard from "@/components/motion/TiltCard";
 import GroupPosters from "@/components/home/GroupPosters";
@@ -29,6 +31,7 @@ import SectionHeading from "@/components/SectionHeading";
 import { SocialLinks } from "@/components/SocialIcon";
 import {
   activityCategoryLabels,
+  allMembers,
   communityProfile,
   getLatestActivities,
   boys,
@@ -37,6 +40,7 @@ import {
   ministers,
   soundtrack,
   timelineEvents,
+  totalMemberCount,
 } from "@/data/kinfolk-data";
 import { features } from "@/config/features";
 import { cn, formatDate } from "@/lib/format";
@@ -45,7 +49,6 @@ const valueIcons = [TreeDeciduous, KeyRound, Sprout] as const;
 
 export default function HomePage() {
   const latestActivities = getLatestActivities(3);
-  const allMembers = [...ministers, ...boys, ...girls];
 
   return (
     <>
@@ -108,6 +111,8 @@ export default function HomePage() {
       </section>
 
       <WordMarquee />
+
+      <BirthdayCorner members={allMembers} />
 
       {/* ======================================================= Tentang */}
       <section id="tentang" className="scroll-mt-20 px-4 py-20 sm:px-6 sm:py-28" aria-labelledby="identitas-title">
@@ -189,7 +194,7 @@ export default function HomePage() {
               align="left"
               eyebrow="The Kinfolk"
               title={<span id="family-home-title">Wajah di Balik KINFOLK</span>}
-              description={`${allMembers.length} kin dalam tiga keluarga kecil — Ministers, Boys, dan Girls. Pilih posternya untuk mengenal mereka.`}
+              description={`${totalMemberCount} kin dalam tiga keluarga kecil — Ministers, Boys, dan Girls. ${allMembers.length} wajah sudah tampil, sisanya segera menyusul.`}
             />
           </Reveal>
           <Reveal delay={0.1}>
@@ -212,6 +217,8 @@ export default function HomePage() {
           <MemberMarquee members={boys} direction="left" />
         </Reveal>
       </section>
+
+      <KinOfTheDay members={allMembers} />
 
       {/* ======================================================== Sejarah */}
       {features.history ? (
@@ -409,10 +416,10 @@ export default function HomePage() {
             </p>
             <SocialLinks socials={communityProfile.socials} withLabel className="relative mt-8 justify-center" />
             <Link
-              href="/anggota"
+              href="/gabung"
               className="relative mt-6 inline-flex items-center gap-2 rounded-full bg-linear-to-b from-white to-silver-300 px-8 py-3.5 text-sm font-semibold text-ink-950 transition hover:shadow-[0_0_40px_rgba(255,255,255,0.3)]"
             >
-              Kenali para anggota
+              Cara bergabung
               <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>

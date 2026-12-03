@@ -66,7 +66,7 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop */}
-        <ul className="hidden items-center gap-1 md:flex">
+        <ul className="hidden items-center gap-0.5 lg:flex">
           {navItems.map((item) => {
             const active = isActivePath(pathname, item.href);
             return (
@@ -75,7 +75,7 @@ export default function Navbar() {
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative inline-flex items-center rounded-full px-4 py-2 text-sm tracking-wide transition-colors",
+                    "relative inline-flex items-center rounded-full px-3.5 py-2 text-sm tracking-wide transition-colors",
                     active ? "text-white" : "text-silver-400 hover:text-white",
                   )}
                 >
@@ -113,8 +113,8 @@ export default function Navbar() {
                 aria-hidden
               />
               <Gamepad2 className="relative size-4" aria-hidden />
-              <span className="relative hidden lg:inline">{gameLink.label}</span>
-              <span className="relative lg:hidden">Game</span>
+              <span className="relative hidden xl:inline">{gameLink.label}</span>
+              <span className="relative xl:hidden">Game</span>
               <ArrowUpRight className="relative size-3.5 opacity-70 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
               <span className="sr-only">(dibuka di tab baru)</span>
             </a>
@@ -128,7 +128,7 @@ export default function Navbar() {
           aria-expanded={menuOpen}
           aria-controls="mobile-menu"
           aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
-          className="flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-silver-200 transition hover:border-white/30 md:hidden"
+          className="flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-silver-200 transition hover:border-white/30 lg:hidden"
         >
           {menuOpen ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
         </button>
@@ -144,7 +144,7 @@ export default function Navbar() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
-            className="overflow-hidden border-t border-white/10 md:hidden"
+            className="overflow-hidden border-t border-white/10 lg:hidden"
           >
             <ul className="flex flex-col gap-1 px-4 py-4">
               {navItems.map((item, index) => {
