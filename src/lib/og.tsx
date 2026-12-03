@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ReactNode } from "react";
 import sharp from "sharp";
+import { siteUrl } from "@/config/site";
 
 export const ogSize = { width: 1200, height: 630 };
 export const ogContentType = "image/png";
@@ -269,9 +270,7 @@ export function ComingSoonBadge() {
 
 /** URL dasar situs untuk mengambil aset publik saat gambar dibuat di server. */
 function siteOrigin(): string {
-  if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL;
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-  return `http://localhost:${process.env.PORT ?? 3000}`;
+  return siteUrl();
 }
 
 /**

@@ -1,4 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
+import { supabaseConfig } from "@/config/site";
 
 export interface GuestbookEntry {
   id: number;
@@ -7,9 +8,10 @@ export interface GuestbookEntry {
   created_at: string;
 }
 
-const url = process.env.SUPABASE_URL?.replace(/\/+$/, "");
+
+const url = supabaseConfig.url;
 /** Publishable key (sb_publishable_…) — atau anon key lama (JWT) untuk proyek lama. */
-const apiKey = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
+const apiKey = supabaseConfig.publishableKey;
 
 /** true bila kunci Supabase sudah diisi (lihat .env.example). */
 export const guestbookEnabled = Boolean(url && apiKey);

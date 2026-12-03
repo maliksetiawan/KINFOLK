@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Cinzel, Geist } from "next/font/google";
 import Footer from "@/components/Footer";
 import { LOGO_SRC } from "@/components/Logo";
+import { siteUrl } from "@/config/site";
 import { Analytics } from "@vercel/analytics/next";
 import MusicPlayer from "@/components/MusicPlayer";
 import IntroSplash from "@/components/motion/IntroSplash";
@@ -23,7 +24,7 @@ const cinzel = Cinzel({
 
 export const metadata: Metadata = {
   // Isi NEXT_PUBLIC_SITE_URL dengan domain asli saat deploy (mis. https://kinfolk.id).
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(siteUrl()),
   title: {
     default: "KINFOLK",
     template: "%s — KINFOLK",
