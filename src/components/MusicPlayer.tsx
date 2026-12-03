@@ -4,6 +4,7 @@ import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ExternalLink, ListMusic, Loader2, Pause, Play, Search, Shuffle, SkipForward, VolumeX, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { searchYouTube, type YouTubeResult } from "@/app/actions/youtube";
 import type { SoundtrackPlaylist, SoundtrackTrack } from "@/data/kinfolk-data";
 import { cn } from "@/lib/format";
 
@@ -64,6 +65,16 @@ function shuffle<T>(items: readonly T[]): T[] {
   return result;
 }
 
+/** Ikon tombol putar merah ala YouTube (lucide v1 tidak punya ikon brand). */
+function YouTubeIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden>
+      <rect x="2" y="5" width="20" height="14" rx="4" fill="#ff3b5c" />
+      <path d="M10 9.2v5.6l4.8-2.8z" fill="#fff" />
+    </svg>
+  );
+}
+
 function Equalizer({ active }: { active: boolean }) {
   const reduceMotion = useReducedMotion();
   const frames = [
@@ -116,7 +127,7 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
   const mutedRef = useRef(false);
   const unmutedAtRef = useRef(0);
   /** Lagu yang harus diputar pertama saat antrean dibuat (dipilih lewat pencarian). */
-  const firstTrackRef = useRef<string | null>(null);
+  const firstTrackRef = useRef<SoundtrackTrack | null>(null);
 
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -137,10 +148,15 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
       if (!player) return;
       const shuffled = shuffle(tracks);
       // Lagu pilihan dari pencarian (bila ada) diletakkan paling depan.
-      const firstId = firstTrackRef.current;
+      const first = firstTrackRef.current;
       firstTrackRef.current = null;
-      const firstIndex = firstId ? shuffled.findIndex((track) => track.videoId === firstId) : -1;
+      let firstIndex = first ? shuffled.findIndex((track) => track.videoId === first.videoId) : -1;
       if (firstIndex > 0) shuffled.unshift(...shuffled.splice(firstIndex, 1));
+      else if (first && firstIndex < 0) {
+        // Lagu dari pencarian YouTube (di luar playlist) → jadi lagu pertama.
+        shuffled.unshift(first);
+        firstIndex = 0;
+      }
       queueRef.current = shuffled;
       setQueue(queueRef.current);
       setCurrent(0);
@@ -241,28 +257,56 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
     if (player.getPlayerState() !== STATE.PLAYING) player.playVideo();
   }, []);
 
-  /** Putar lagu tertentu (dari hasil pencarian). */
+  /** Putar lagu tertentu (dari playlist maupun hasil pencarian YouTube). */
   const playTrack = useCallback(
-    (videoId: string) => {
+    (track: SoundtrackTrack) => {
       localStorage.setItem(STORAGE_KEY, "on");
       const player = playerRef.current;
       if (player && readyRef.current) {
         if (mutedRef.current) unmute();
-        const index = queueRef.current.findIndex((track) => track.videoId === videoId);
-        if (index >= 0) player.playVideoAt(index);
-        else {
-          firstTrackRef.current = videoId;
-          loadShuffled(true);
+        const index = queueRef.current.findIndex((item) => item.videoId === track.videoId);
+        if (index >= 0) {
+          player.playVideoAt(index);
+        } else {
+          // Sisipkan setelah lagu yang sedang diputar, lalu lanjutkan antrean.
+          const position = Math.max(0, player.getPlaylistIndex()) + 1;
+          const next = [...queueRef.current];
+          next.splice(position, 0, track);
+          queueRef.current = next;
+          setQueue(next);
+          setCurrent(position);
+          player.loadPlaylist(next.map((item) => item.videoId), position);
         }
       } else {
         // Pemutar belum siap: lagu ini jadi yang pertama saat antrean dibuat.
-        firstTrackRef.current = videoId;
+        firstTrackRef.current = track;
         void ensurePlayer(true);
       }
       setQuery("");
     },
-    [ensurePlayer, loadShuffled, unmute],
+    [ensurePlayer, unmute],
   );
+
+  // Pencarian YouTube (debounce 600 ms, hanya saat panel terbuka & kata kunci ≥ 3 huruf).
+  const [ytState, setYtState] = useState<{ query: string; enabled: boolean; results: YouTubeResult[] } | null>(null);
+  const [ytLoading, setYtLoading] = useState(false);
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!open || trimmed.length < 3) return;
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setYtLoading(true);
+      const response = await searchYouTube(trimmed).catch(() => ({ enabled: false, results: [] }));
+      if (!cancelled) {
+        setYtState({ query: trimmed, ...response });
+        setYtLoading(false);
+      }
+    }, 600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [query, open]);
 
   // Putar otomatis saat halaman dibuka (kecuali pengunjung pernah menjeda), lalu
   // nyalakan suara pada interaksi pertama bila browser memaksa mode senyap.
@@ -488,7 +532,7 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
                     <li key={track.videoId}>
                       <button
                         type="button"
-                        onClick={() => playTrack(track.videoId)}
+                        onClick={() => playTrack(track)}
                         className={cn(
                           "flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/[0.06]",
                           isCurrent && "bg-white/[0.06]",
@@ -507,8 +551,58 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
                 })}
               </ul>
             ) : (
-              <p className="px-1 pt-2 text-xs text-silver-500">Coba kata kunci lain, misalnya nama penyanyi.</p>
+              <p className="px-1 pt-2 text-xs text-silver-500">Tidak ada di playlist — coba cari di YouTube di bawah.</p>
             )}
+
+            {/* Hasil dari YouTube */}
+            {query.trim().length >= 3 ? (
+              <div className="mt-3 border-t border-white/10 pt-3">
+                <p className="flex items-center gap-2 px-1 text-[10px] uppercase tracking-[0.3em] text-silver-500">
+                  <YouTubeIcon className="size-3.5" />
+                  Dari YouTube
+                  {ytLoading ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
+                </p>
+                {ytState && ytState.query === query.trim() && ytState.enabled && ytState.results.length > 0 ? (
+                  <ul className="no-scrollbar mt-2 max-h-52 space-y-0.5 overflow-y-auto">
+                    {ytState.results.map((result) => (
+                      <li key={result.videoId}>
+                        <button
+                          type="button"
+                          onClick={() => playTrack(result)}
+                          className="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/[0.06]"
+                        >
+                          <span className="relative h-8 w-12 shrink-0 overflow-hidden rounded-md bg-ink-800">
+                            <Image
+                              src={`https://i.ytimg.com/vi/${result.videoId}/hqdefault.jpg`}
+                              alt=""
+                              fill
+                              sizes="48px"
+                              className="object-cover"
+                            />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm text-silver-100">{result.title}</span>
+                            <span className="block truncate text-[11px] text-silver-500">{result.artist}</span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : ytState && ytState.query === query.trim() && !ytState.enabled ? (
+                  <a
+                    href={`https://www.youtube.com/results?search_query=${encodeURIComponent(query.trim())}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 flex items-center justify-between gap-2 rounded-xl px-2 py-2 text-sm text-silver-200 transition hover:bg-white/[0.06]"
+                  >
+                    Cari &ldquo;{query.trim()}&rdquo; di YouTube
+                    <ExternalLink className="size-4 shrink-0" aria-hidden />
+                  </a>
+                ) : ytState && ytState.query === query.trim() && !ytLoading ? (
+                  <p className="px-1 pt-2 text-xs text-silver-500">Tidak ada hasil dari YouTube.</p>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
