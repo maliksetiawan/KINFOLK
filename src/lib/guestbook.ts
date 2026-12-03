@@ -23,7 +23,7 @@ function headers(): Record<string, string> {
   return result;
 }
 
-/** Pesan yang sudah disetujui Ministers (di-cache beberapa menit). */
+/** Pesan yang tampil (approved = true). Di-cache, dan disegarkan seketika saat ada pesan baru. */
 export async function getApprovedMessages(): Promise<GuestbookEntry[]> {
   "use cache";
   cacheLife("minutes");
@@ -41,7 +41,7 @@ export async function getApprovedMessages(): Promise<GuestbookEntry[]> {
   }
 }
 
-/** Simpan pesan baru (status menunggu moderasi). */
+/** Simpan pesan baru — langsung tampil (default approved = true di database). */
 export async function insertMessage(name: string, message: string): Promise<boolean> {
   if (!guestbookEnabled) return false;
   try {
