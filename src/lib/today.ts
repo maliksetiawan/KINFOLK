@@ -21,9 +21,3 @@ function subscribe(callback: () => void): () => void {
 export function useToday(): string {
   return useSyncExternalStore(subscribe, getToday, () => "");
 }
-
-/** Nomor hari sejak 1 Jan 1970 (waktu lokal) dari string "YYYY-MM-DD". */
-export function dayNumber(isoDate: string): number {
-  const [year = 1970, month = 1, day = 1] = isoDate.split("-").map(Number);
-  return Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
-}
