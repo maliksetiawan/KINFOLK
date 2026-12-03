@@ -35,7 +35,11 @@ async function searchCached(query: string): Promise<YouTubeResult[]> {
     key: process.env.YOUTUBE_API_KEY ?? "",
   });
   const response = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`);
-  if (!response.ok) throw new Error(`YouTube API ${response.status}`);
+  if (!response.ok) {
+    // Pesan Google (mis. API belum di-enable, kunci dibatasi referrer, kuota habis) — terlihat di Vercel Logs.
+    const detail = await response.text().catch(() => "");
+    throw new Error(`YouTube API ${response.status}: ${detail.slice(0, 300)}`);
+  }
   const data = (await response.json()) as {
     items?: Array<{ id?: { videoId?: string }; snippet?: { title?: string; channelTitle?: string } }>;
   };
@@ -49,13 +53,17 @@ async function searchCached(query: string): Promise<YouTubeResult[]> {
 }
 
 export async function searchYouTube(rawQuery: string): Promise<YouTubeSearchResponse> {
-  if (!process.env.YOUTUBE_API_KEY) return { enabled: false, results: [] };
+  if (!process.env.YOUTUBE_API_KEY) {
+    console.warn("[youtube-search] YOUTUBE_API_KEY belum diisi — pencarian YouTube dinonaktifkan.");
+    return { enabled: false, results: [] };
+  }
   const query = rawQuery.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 60);
   if (query.length < 2) return { enabled: true, results: [] };
   try {
     return { enabled: true, results: await searchCached(query) };
-  } catch {
+  } catch (error) {
     // Kuota habis / API error → biarkan UI menawarkan tautan ke youtube.com.
+    console.error("[youtube-search] gagal:", error instanceof Error ? error.message : error);
     return { enabled: false, results: [] };
   }
 }
