@@ -265,8 +265,25 @@
   }
 }
 
+/* Pengaman intro Beranda: bila JavaScript gagal, tirai hilang sendiri. */
+@keyframes intro-failsafe {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+.intro-failsafe {
+  animation: intro-failsafe 0.4s ease 5s forwards;
+}
+
 /* Di luar @layer agar mengalahkan class utility animasi. */
 @media (prefers-reduced-motion: reduce) {
+  .intro-failsafe {
+    display: none;
+  }
+
   .logo-sweep {
     animation: none;
     background-image: none;
