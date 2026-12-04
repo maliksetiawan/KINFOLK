@@ -4,8 +4,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 const WORD = "KINFOLK";
-/** Total durasi (detik); setelah ini overlay dilepas. */
-const DURATION = 3.7;
+const S = 1000;
+
+/* Kurva (cubic-bezier) — dijalankan browser di compositor, bukan per frame di JS. */
+const SOFT_BACK = "cubic-bezier(0.34, 1.32, 0.64, 1)";
+const GLIDE = "cubic-bezier(0.76, 0, 0.24, 1)";
+const SINE = "cubic-bezier(0.37, 0, 0.63, 1)";
 
 function subscribe(): () => void {
   return () => {};
@@ -15,18 +19,6 @@ function subscribe(): () => void {
 function motionAllowed(): boolean {
   return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
-
-/* Kurva gerak halus: back-out lembut untuk masuk, quart/sine untuk perpindahan & pudar. */
-const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const prog = (t: number, start: number, dur: number) => clamp((t - start) / dur);
-const backOut = (x: number, s = 1.9) => {
-  const c = s + 1;
-  return 1 + c * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2);
-};
-const quartInOut = (x: number) => (x < 0.5 ? 8 * x ** 4 : 1 - (-2 * x + 2) ** 4 / 2);
-const sineInOut = (x: number) => -(Math.cos(Math.PI * x) - 1) / 2;
-const cubicOut = (x: number) => 1 - (1 - x) ** 3;
-const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /**
  * Intro Beranda: berjalan setiap kali pengunjung masuk ke Beranda (buka website,
@@ -40,9 +32,13 @@ export default function IntroSplash() {
 }
 
 /**
- * Huruf K-I-N-F-O-L-K muncul satu per satu, berkilau, lalu "terbang" mengecil tepat
- * ke posisi logo di navbar (diukur langsung, jadi pas di HP maupun desktop)
- * sementara tirai navy memudar. Klik/tap untuk lewati.
+ * Huruf K-I-N-F-O-L-K muncul satu per satu, lalu "terbang" mengecil tepat ke posisi
+ * logo di navbar (diukur langsung, jadi pas di HP maupun desktop) sementara tirai
+ * navy memudar. Klik/tap untuk lewati.
+ *
+ * Semua gerak memakai Web Animations API dan hanya `transform`/`opacity`, sehingga
+ * berjalan di GPU dan tetap mulus walau halaman sedang sibuk memuat (hidrasi,
+ * pemutar YouTube, dll.).
  *
  * Tirai ikut dirender di server (agar Beranda tidak sempat terlihat sebelum intro),
  * dengan pengaman CSS `.intro-failsafe` bila JavaScript gagal dimuat.
@@ -60,15 +56,26 @@ function IntroPlayer() {
 
   useEffect(() => {
     if (!visible) return;
+    const curtain = overlayRef.current;
+    if (!curtain) return;
+    // JavaScript sudah aktif → ambil alih dari pengaman CSS (Safari/iPhone sering
+    // butuh beberapa detik sebelum siap). Bila pengaman telanjur menyembunyikan
+    // tirai, biarkan tersembunyi daripada memutar intro yang sangat terlambat.
+    if (getComputedStyle(curtain).visibility === "hidden") return;
+    curtain.style.animation = "none";
 
-    let frame = 0;
-    let start = 0;
     let cancelled = false;
+    let timer = 0;
+    const anims: Animation[] = [];
+    const add = (el: Element, frames: Keyframe[], delay: number, duration: number, easing: string) => {
+      anims.push(el.animate(frames, { delay: delay * S, duration: duration * S, easing, fill: "both" }));
+    };
 
     const run = () => {
-      const overlay = overlayRef.current;
       const word = wordRef.current;
-      if (!overlay || !word) return;
+      const bg = bgRef.current;
+      const glow = glowRef.current;
+      if (!word || !bg || !glow) return;
 
       const w = window.innerWidth;
       const h = window.innerHeight;
@@ -76,7 +83,6 @@ function IntroPlayer() {
       const size = Math.min(w * 0.14, h * 0.2, 170);
       word.style.fontSize = `${size}px`;
       word.style.letterSpacing = `${size * 0.08}px`;
-      word.style.transform = "none";
       const box = word.getBoundingClientRect();
       const startX = (w - box.width) / 2;
       const startY = (h - box.height) / 2;
@@ -88,47 +94,55 @@ function IntroPlayer() {
       const endX = target ? target.left + (target.width - targetW) / 2 : 16;
       const endY = target ? target.top + (target.height - box.height * scale) / 2 : 16;
 
-      const tick = (now: number) => {
-        if (cancelled) return;
-        if (!start) start = now;
-        const t = (now - start) / 1000;
+      letterRefs.current.forEach((letter, i) => {
+        if (!letter) return;
+        const tilt = i % 2 ? 6 : -6;
+        add(
+          letter,
+          [
+            { opacity: 0, transform: `translate3d(0, ${size * 0.5}px, 0) rotate(${tilt}deg)` },
+            { opacity: 1, transform: "translate3d(0, 0, 0) rotate(0deg)" },
+          ],
+          0.2 + i * 0.075,
+          1,
+          SOFT_BACK,
+        );
+      });
 
-        letterRefs.current.forEach((letter, i) => {
-          if (!letter) return;
-          const k = prog(t, 0.2 + i * 0.075, 1.05);
-          const e = cubicOut(k);
-          letter.style.opacity = String(e);
-          letter.style.filter = k < 1 ? `blur(${(1 - e) * size * 0.08}px)` : "none";
-          letter.style.transform = `translate3d(0, ${(1 - backOut(k, 1.1)) * size * 0.55}px, 0) rotate(${(1 - e) * (i % 2 ? 6 : -6)}deg)`;
-          letter.style.backgroundPosition = `${lerp(160, -40, sineInOut(prog(t, 1.1 + i * 0.06, 1.1)))}% 0`;
-        });
+      // Cahaya biru di belakang kata: muncul, bertahan, lalu padam sebelum kata terbang.
+      add(glow, [{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 1, offset: 0.65 }, { opacity: 0 }], 0.2, 2.6, SINE);
 
-        const fly = quartInOut(prog(t, 1.95, 1.15));
-        word.style.transform = `translate3d(${lerp(startX, endX, fly)}px, ${lerp(startY, endY, fly)}px, 0) scale(${lerp(1, scale, fly)})`;
-        // Kata memudar perlahan saat mendarat, menyatu dengan logo navbar di bawahnya.
-        word.style.opacity = String(1 - sineInOut(prog(t, 2.75, 0.75)));
+      add(
+        word,
+        [
+          { transform: `translate3d(${startX}px, ${startY}px, 0) scale(1)` },
+          { transform: `translate3d(${endX}px, ${endY}px, 0) scale(${scale})` },
+        ],
+        1.95,
+        1.15,
+        GLIDE,
+      );
+      // Kata memudar perlahan saat mendarat, menyatu dengan logo navbar di bawahnya.
+      add(word, [{ opacity: 1 }, { opacity: 0 }], 2.75, 0.75, SINE);
+      add(bg, [{ opacity: 1 }, { opacity: 0 }], 2.1, 1.25, SINE);
 
-        if (glowRef.current) glowRef.current.style.opacity = String(sineInOut(prog(t, 0.2, 1.2)) * (1 - sineInOut(prog(t, 1.9, 0.9))));
-        if (bgRef.current) bgRef.current.style.opacity = String(1 - sineInOut(prog(t, 2.1, 1.25)));
-        overlay.style.pointerEvents = t > 2.5 ? "none" : "auto";
-
-        if (t >= DURATION) {
-          setDone(true);
-          return;
-        }
-        frame = requestAnimationFrame(tick);
-      };
-      frame = requestAnimationFrame(tick);
+      word.style.visibility = "visible";
+      timer = window.setTimeout(() => (curtain.style.pointerEvents = "none"), 2500);
+      void Promise.all(anims.map((a) => a.finished))
+        .then(() => !cancelled && setDone(true))
+        .catch(() => {});
     };
 
-    // Tunggu font Cinzel siap agar ukuran kata terukur dengan benar.
-    void document.fonts.ready.then(() => {
+    // Tunggu font Cinzel siap agar ukuran kata terukur dengan benar, tapi maksimal
+    // 1,2 detik (di Safari `fonts.ready` bisa lama bila ada font lain yang dimuat).
+    void Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]).then(() => {
       if (!cancelled) run();
     });
 
     return () => {
       cancelled = true;
-      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      anims.forEach((a) => a.cancel());
     };
   }, [visible]);
 
@@ -143,17 +157,17 @@ function IntroPlayer() {
     >
       <div
         ref={bgRef}
-        className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_35%,#13265a_0%,#0a1630_45%,#050b1a_100%)]"
+        className="absolute inset-0 will-change-[opacity] bg-[radial-gradient(ellipse_80%_60%_at_50%_35%,#13265a_0%,#0a1630_45%,#050b1a_100%)]"
       />
       <div
         ref={glowRef}
         aria-hidden
-        className="absolute left-1/2 top-1/2 h-[30vh] w-[80vw] max-w-[900px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-azure-400/35 opacity-0 blur-[90px]"
+        className="absolute left-1/2 top-1/2 h-[30vh] w-[80vw] max-w-[900px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-azure-400/35 opacity-0 blur-[90px] will-change-[opacity]"
       />
       <div
         ref={wordRef}
         aria-label="KINFOLK"
-        className="absolute left-0 top-0 flex origin-top-left whitespace-nowrap will-change-[transform,opacity] font-display font-semibold leading-none"
+        className="invisible absolute left-0 top-0 flex origin-top-left whitespace-nowrap will-change-[transform,opacity] font-display font-semibold leading-none"
       >
         {WORD.split("").map((letter, i) => (
           <span
@@ -162,7 +176,7 @@ function IntroPlayer() {
               letterRefs.current[i] = el;
             }}
             aria-hidden
-            className="inline-block text-chrome opacity-0 will-change-[transform,opacity,filter]"
+            className="inline-block text-chrome opacity-0 will-change-[transform,opacity]"
           >
             {letter}
           </span>
