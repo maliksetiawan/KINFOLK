@@ -183,7 +183,7 @@ async function MemberProfile({ params }: { params: PageProps<"/anggota/[slug]">[
           </Reveal>
         </div>
 
-        {/* Kin lain di grup yang sama */}
+        {/* Anggota lain di grup yang sama */}
         {group && siblings.length > 0 ? (
           <section className="relative mt-24 pt-14" aria-labelledby="siblings-title">
             <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
@@ -191,7 +191,7 @@ async function MemberProfile({ params }: { params: PageProps<"/anggota/[slug]">[
               <div>
                 <p className="text-xs uppercase tracking-[0.35em] text-silver-500">{group.eyebrow}</p>
                 <h2 id="siblings-title" className="mt-2 font-display text-3xl font-semibold text-silver-50">
-                  Kin lain di {group.title}
+                  Anggota lain di {group.title}
                 </h2>
               </div>
               <Link

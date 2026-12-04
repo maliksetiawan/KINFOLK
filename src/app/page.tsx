@@ -194,7 +194,7 @@ export default function HomePage() {
               align="left"
               eyebrow="The Kinfolk"
               title={<span id="family-home-title">Wajah di Balik KINFOLK</span>}
-              description={`${totalMemberCount} kin dalam tiga keluarga kecil — Ministers, Boys, dan Girls. ${allMembers.length} wajah sudah tampil, sisanya segera menyusul.`}
+              description={`${totalMemberCount} anggota dalam tiga keluarga kecil — Ministers, Boys, dan Girls. ${allMembers.length} wajah sudah tampil, sisanya segera menyusul.`}
             />
           </Reveal>
           <Reveal delay={0.1}>

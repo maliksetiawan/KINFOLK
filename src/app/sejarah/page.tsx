@@ -38,7 +38,7 @@ export default function SejarahPage() {
       <ComingSoonPage
         eyebrow="Sejarah KINFOLK"
         title="Perjalanan Kami"
-        description="Kisah lengkap perjalanan KINFOLK — dari awal berdiri hingga hari ini — sedang kami tulis bersama para kin. Nantikan ceritanya!"
+        description="Kisah lengkap perjalanan KINFOLK — dari awal berdiri hingga hari ini — sedang kami tulis bersama seluruh keluarga. Nantikan ceritanya!"
         icon={HistoryIcon}
       />
     );
@@ -175,14 +175,14 @@ export default function SejarahPage() {
         </div>
       </section>
 
-      {/* ===================================================== Kata para kin */}
+      {/* ===================================================== Kata keluarga */}
       <section className="relative mt-24 px-4 pt-20 sm:mt-32 sm:px-6" aria-labelledby="testimonials-title">
         <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
         <div className="mx-auto max-w-6xl">
           <Reveal>
             <SectionHeading
               eyebrow="Suara Keluarga"
-              title={<span id="testimonials-title">Kata Para Kin</span>}
+              title={<span id="testimonials-title">Kata Keluarga</span>}
               description="Cerita singkat dari mereka yang menjadikan KINFOLK rumah kedua."
             />
           </Reveal>
@@ -211,7 +211,7 @@ export default function SejarahPage() {
       <section className="px-4 pt-24 sm:px-6 sm:pt-32">
         <Reveal className="mx-auto max-w-2xl text-center">
           <p className="font-display text-2xl leading-relaxed text-silver-100 sm:text-3xl">
-            &ldquo;Kisah ini belum selesai — bab berikutnya ditulis bersama setiap kin yang datang.&rdquo;
+            &ldquo;Kisah ini belum selesai — bab berikutnya ditulis bersama setiap saudara baru yang datang.&rdquo;
           </p>
           <Link
             href="/kegiatan"

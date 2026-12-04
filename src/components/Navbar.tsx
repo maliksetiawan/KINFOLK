@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Gamepad2, Menu, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import Logo from "@/components/Logo";
 import ScrollProgress from "@/components/motion/ScrollProgress";
 import { gameLink, navItems } from "@/components/navigation";
 import { cn } from "@/lib/format";
@@ -49,9 +48,6 @@ export default function Navbar() {
 
   return (
     <header
-      // Header `fixed` selalu membentuk stacking context sendiri, jadi logo
-      // (mix-blend-screen) hanya bisa menyatu dengan latar milik header ini.
-      // Karena itu header diberi latar solid navy (ink-950) agar hitam logo menyatu.
       className={cn(
         "fixed inset-x-0 top-0 z-50 border-b bg-ink-950 transition-colors duration-300",
         scrolled || menuOpen ? "border-white/10" : "border-transparent",
@@ -62,7 +58,13 @@ export default function Navbar() {
         className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:h-20 sm:px-6"
       >
         <Link href="/" onNavigate={closeMenu} aria-label="KINFOLK — Beranda" className="shrink-0">
-          <Logo className="w-28 sm:w-36" priority sizes="(min-width: 640px) 144px, 112px" />
+          {/* Wordmark teks — sama persis dengan kata di intro Beranda, jadi intro mendarat tepat di sini. */}
+          <span
+            data-intro-target
+            className="block whitespace-nowrap font-display text-xl font-semibold leading-none tracking-[0.08em] text-chrome sm:text-2xl"
+          >
+            KINFOLK
+          </span>
         </Link>
 
         {/* Desktop */}

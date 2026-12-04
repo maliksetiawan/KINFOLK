@@ -143,7 +143,7 @@ export const communityProfile: CommunityProfile = {
   shortDescription:
     "Rumah bagi teman-teman yang tumbuh bersama lewat obrolan larut malam, game, dan pertemuan yang selalu dirindukan.",
   description:
-    "KINFOLK lahir dari sebuah server kecil berisi segelintir teman lama. Kini kami adalah keluarga lintas kota yang dipersatukan oleh hal sederhana: rasa saling memiliki. Pohon dalam logo kami melambangkan akar dan pertumbuhan bersama, sementara kunci melambangkan pintu yang selalu terbuka bagi siapa pun yang ingin pulang.",
+    "Berawal dari obrolan sederhana di Scarlett House, sebuah ruang kecil tempat segelintir teman lama berkumpul, kini kami berevolusi menjadi KINFOLK. Kami adalah keluarga lintas kota yang dipersatukan oleh satu hal: rasa saling memiliki. Pohon dalam logo kami melambangkan akar yang kokoh dan pertumbuhan bersama, sementara kunci menjadi simbol pintu yang selalu terbuka bagi siapa pun yang ingin pulang.",
   foundedYear: 2023,
   values: [
     {
@@ -154,18 +154,18 @@ export const communityProfile: CommunityProfile = {
     {
       title: "Pintu yang Terbuka",
       description:
-        "Siapa pun yang datang dengan niat baik selalu disambut. Tidak ada senior atau junior, yang ada hanya kin.",
+        "Siapa pun yang datang dengan niat baik selalu disambut. Tidak ada senior atau junior, yang ada hanya saudara.",
     },
     {
       title: "Tumbuh Bersama",
       description:
-        "Dari turnamen sampai acara amal, kami percaya setiap kegiatan adalah kesempatan untuk saling menguatkan.",
+        "Dari keseruan mabar di balik layar hingga temu darat lintas kota, kami percaya setiap momen adalah ruang untuk saling menguatkan dan bertumbuh.",
     },
   ],
   stats: [
     { label: "Tahun Bersama", value: "3+" },
-    { label: "Anggota Aktif", value: "320+" },
-    { label: "Kegiatan Terlaksana", value: "40+" },
+    { label: "Anggota Aktif", value: "48" },
+    { label: "Kegiatan Terlaksana", value: "20+" },
     { label: "Kota Terhubung", value: "9" },
   ],
   socials: [
@@ -221,7 +221,7 @@ export const timelineEvents: TimelineEvent[] = [
       "Untuk menjaga suasana tetap hangat, para founder melantik jajaran Minister pertama dan menyusun pedoman komunitas. Pertengahan tahun, KINFOLK Cup pertama digelar dan diikuti 16 tim.",
     highlights: [
       "Para Minister pertama dilantik",
-      "Pedoman komunitas (Kin Code) disahkan",
+      "Pedoman Keluarga disahkan",
       "KINFOLK Cup #1 — 16 tim",
     ],
   },
@@ -247,7 +247,7 @@ export const timelineEvents: TimelineEvent[] = [
     highlights: [
       "Meetup rutin di 4 kota",
       "KINFOLK League Season 1 dimulai",
-      "Kin Retreat pertama di Puncak",
+      "Retreat Keluarga pertama di Puncak",
     ],
   },
   {
@@ -256,10 +256,10 @@ export const timelineEvents: TimelineEvent[] = [
     era: "Era Sekarang",
     title: "Akar Semakin Dalam",
     description:
-      "Lewat charity stream, liga musim keempat, dan perayaan ulang tahun ketiga yang dihadiri 150 anggota, KINFOLK terus tumbuh tanpa kehilangan kehangatan awalnya. Pintu kami tetap terbuka untuk kin berikutnya.",
+      "Lewat charity stream, liga musim keempat, dan perayaan ulang tahun ketiga yang dihadiri 150 anggota, KINFOLK terus tumbuh tanpa kehilangan kehangatan awalnya. Pintu kami tetap terbuka untuk saudara berikutnya.",
     highlights: [
-      "320+ anggota aktif di 9 kota",
-      "Charity stream Kin for Kids",
+      "48 anggota aktif di 9 kota",
+      "Charity stream KINFOLK for Kids",
       "3rd Anniversary Gathering — 150 peserta",
     ],
   },
@@ -576,13 +576,13 @@ export const activities: Activity[] = [
     attendees: 150,
     highlights: [
       "Pemutaran video “Tiga Tahun Akar Kita”",
-      "Penghargaan Kin of the Year untuk 5 anggota",
+      "Penghargaan Anggota Teladan untuk 5 anggota",
       "Live acoustic & sesi foto bersama di rooftop",
     ],
     coverImage: photo("kinfolk-anniv7-cover"),
     gallery: gallery("kinfolk-anniv7", [
       "Pembukaan acara dan pemutaran video perjalanan",
-      "Penghargaan Kin of the Year",
+      "Penghargaan Anggota Teladan",
       "Live acoustic dari anggota",
       "Makan malam bersama",
       "Foto bersama di rooftop",
@@ -638,7 +638,7 @@ export const activities: Activity[] = [
   },
   {
     id: "charity-stream-2026",
-    title: "Charity Stream: Kin for Kids",
+    title: "Charity Stream: KINFOLK for Kids",
     date: "2026-06-20",
     location: "Online — Twitch & Discord",
     category: "Gaming",
@@ -685,7 +685,7 @@ export const activities: Activity[] = [
   },
   {
     id: "retreat-2025",
-    title: "Kin Retreat: Puncak 2025",
+    title: "Retreat Keluarga: Puncak 2025",
     date: "2025-12-06",
     location: "Villa Kabut, Puncak Bogor",
     category: "Gathering",
@@ -786,7 +786,7 @@ export const memberGroups: MemberGroupSection[] = [
     eyebrow: "The Kinfolk",
     title: "Boys",
     label: "Boys",
-    description: "Para kin yang selalu bikin suasana pecah — dari mabar sampai kopdar, mereka paling depan.",
+    description: "Para anggota yang selalu bikin suasana pecah — dari mabar sampai kopdar, mereka paling depan.",
     poster: {
       src: "/memberboys/poster.jpeg",
       width: 1600,
@@ -801,7 +801,7 @@ export const memberGroups: MemberGroupSection[] = [
     eyebrow: "The Kinfolk",
     title: "Girls",
     label: "Girls",
-    description: "Para kin yang membawa warna dan kehangatan di setiap pertemuan keluarga KINFOLK.",
+    description: "Para anggota yang membawa warna dan kehangatan di setiap pertemuan keluarga KINFOLK.",
     poster: {
       src: "/membergirl/Poster.jpeg",
       width: 1060,
@@ -862,17 +862,17 @@ export const joinSteps: JoinStep[] = [
   },
   {
     title: "Kenalan dulu",
-    description: "Salah satu Minister akan menyambut dan mengajakmu ikut ngobrol, mabar, atau nongkrong bareng para kin.",
+    description: "Salah satu Minister akan menyambut dan mengajakmu ikut ngobrol, mabar, atau nongkrong bareng keluarga.",
   },
   {
-    title: "Resmi jadi kin",
+    title: "Resmi jadi keluarga",
     description: "Setelah saling kenal dan cocok, kamu resmi jadi bagian dari keluarga KINFOLK. Selamat datang di rumah!",
   },
 ];
 
 /** Pedoman sederhana komunitas. */
 export const kinCode: string[] = [
-  "Saling menghormati — tidak ada senior atau junior, semua kin setara.",
+  "Saling menghormati — tidak ada senior atau junior, semua saudara setara.",
   "Sambut anggota baru dengan hangat; kita semua pernah jadi yang baru.",
   "Jaga obrolan tetap asyik: tanpa SARA, tanpa drama, tanpa menjatuhkan.",
   "Hadir dan peduli — kebersamaan lebih penting daripada menang.",
@@ -922,7 +922,7 @@ export const originStory: StorySection = {
   paragraphs: [
     "Awal 2023, tujuh teman lama yang terpisah kota sepakat membuat satu server kecil. Tujuannya sederhana: punya tempat untuk main game bareng dan bercerita setelah hari yang panjang. Tidak ada rencana membangun komunitas — yang ada hanya kebiasaan saling menyapa setiap malam.",
     "Kebiasaan itu menular. Teman mengajak teman, dan dalam hitungan bulan server yang tadinya sepi berubah menjadi ruang yang ramai oleh tawa, curhat, dan diskusi yang tak ada habisnya. Banyak yang datang karena game, tapi bertahan karena merasa diterima apa adanya.",
-    "Dari situ lahir nama KINFOLK — kerabat, keluarga. Bukan keluarga karena darah, melainkan keluarga yang kita pilih sendiri. Nama itu menjadi pengingat bahwa setiap orang yang masuk bukan sekadar anggota, tetapi kin yang ikut menumbuhkan rumah ini.",
+    "Dari situ lahir nama KINFOLK — kerabat, keluarga. Bukan keluarga karena darah, melainkan keluarga yang kita pilih sendiri. Nama itu menjadi pengingat bahwa setiap orang yang masuk bukan sekadar anggota, tetapi saudara yang ikut menumbuhkan rumah ini.",
   ],
 };
 
@@ -938,7 +938,7 @@ export const logoMeanings: LogoMeaning[] = [
     symbol: "key",
     title: "Kunci",
     description:
-      "Simbol pintu yang selalu terbuka. Setiap kin memegang kuncinya sendiri untuk pulang, kapan pun mereka butuh tempat untuk kembali.",
+      "Simbol pintu yang selalu terbuka. Setiap anggota keluarga memegang kuncinya sendiri untuk pulang, kapan pun mereka butuh tempat untuk kembali.",
   },
   {
     symbol: "sparkle",
@@ -966,10 +966,10 @@ export const traditions: Tradition[] = [
     title: "Kopdar Tahunan",
     schedule: "Setiap ulang tahun komunitas",
     description:
-      "Momen yang paling ditunggu: semua kin dari berbagai kota berkumpul untuk merayakan satu tahun lagi bersama.",
+      "Momen yang paling ditunggu: seluruh keluarga dari berbagai kota berkumpul untuk merayakan satu tahun lagi bersama.",
   },
   {
-    title: "Kin Code",
+    title: "Pedoman Keluarga",
     schedule: "Berlaku setiap hari",
     description:
       "Pedoman sederhana yang kami pegang: saling menghormati, tidak ada senioritas, dan selalu sambut anggota baru dengan hangat.",
@@ -981,19 +981,19 @@ export const testimonials: Testimonial[] = [
   {
     quote:
       "Awalnya cuma ikut mabar sekali, ternyata keterusan sampai sekarang. Di sini aku nemu teman yang beneran peduli.",
-    author: "Kin dari Bandung",
+    author: "Anggota dari Bandung",
     detail: "Bergabung sejak 2023",
   },
   {
     quote:
       "Kopdar pertama itu momen yang nggak bakal aku lupa. Orang-orang yang selama ini cuma suara, akhirnya bisa dipeluk langsung.",
-    author: "Kin dari Jakarta",
+    author: "Anggota dari Jakarta",
     detail: "Bergabung sejak 2024",
   },
   {
     quote:
       "KINFOLK itu tempat pulang. Lagi capek atau lagi senang, selalu ada yang mau dengerin.",
-    author: "Kin dari Surabaya",
+    author: "Anggota dari Surabaya",
     detail: "Bergabung sejak 2025",
   },
 ];
@@ -1007,7 +1007,7 @@ export interface ActivityCategoryInfo {
 export const activityCategoryInfo: Record<ActivityCategory, ActivityCategoryInfo> = {
   Gathering: {
     description:
-      "Pertemuan besar yang menyatukan kin dari berbagai kota — perayaan ulang tahun, retreat, dan acara akbar lainnya.",
+      "Pertemuan besar yang menyatukan keluarga dari berbagai kota — perayaan ulang tahun, retreat, dan acara akbar lainnya.",
     frequency: "2–3 kali setahun",
   },
   Meetup: {
@@ -1059,7 +1059,7 @@ export const upcomingEvents: UpcomingEvent[] = [
     location: "Yogyakarta",
     category: "Meetup",
     description:
-      "Meetup pertama chapter Jogja: jalan-jalan sore, angkringan, dan kenalan dengan kin baru.",
+      "Meetup pertama chapter Jogja: jalan-jalan sore, angkringan, dan kenalan dengan saudara baru.",
   },
 ];
 
@@ -1088,7 +1088,7 @@ export const activityFaqs: FaqItem[] = [
   {
     question: "Saya belum kenal siapa-siapa, boleh datang sendiri?",
     answer:
-      "Tentu! Tim Ministers selalu siap menyambut dan mengenalkan kamu ke kin lain. Hampir semua dari kami juga dulu datang sendirian.",
+      "Tentu! Tim Ministers selalu siap menyambut dan mengenalkan kamu ke anggota lain. Hampir semua dari kami juga dulu datang sendirian.",
   },
 ];
 
@@ -1136,5 +1136,5 @@ export const soundtrack: SoundtrackPlaylist = {
   url: "https://www.youtube.com/playlist?list=PLVFF0x2OUF9phylfQhB2VfpQTVkU8TjBn",
   cover: "https://i.ytimg.com/vi/yd2hNvw9v4E/hqdefault.jpg",
   description:
-    "Lagu-lagu yang dulu menemani malam-malam dance battle di warnet — sekarang jadi soundtrack setiap kali kin berkumpul. Putar, dan biarkan nostalgianya bicara.",
+    "Lagu-lagu yang dulu menemani malam-malam dance battle di warnet — sekarang jadi soundtrack setiap kali keluarga berkumpul. Putar, dan biarkan nostalgianya bicara.",
 };

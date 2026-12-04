@@ -14,7 +14,7 @@ export default function Image() {
     return renderPageOg({
       eyebrow: "Sejarah KINFOLK",
       title: "Sejarah",
-      description: "Kisah perjalanan KINFOLK sedang kami tulis bersama para kin. Nantikan ceritanya!",
+      description: "Kisah perjalanan KINFOLK sedang kami tulis bersama seluruh keluarga. Nantikan ceritanya!",
       aside: <ComingSoonBadge />,
     });
   }
