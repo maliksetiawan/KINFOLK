@@ -33,7 +33,7 @@ export default function IntroSplash() {
 
 /**
  * Huruf K-I-N-F-O-L-K muncul satu per satu, lalu "terbang" mengecil tepat ke posisi
- * logo di navbar (diukur langsung, jadi pas di HP maupun desktop) sementara tirai
+ * wordmark di navbar (diukur langsung, jadi pas di HP maupun desktop) sementara tirai
  * navy memudar. Klik/tap untuk lewati.
  *
  * Semua gerak memakai Web Animations API dan hanya `transform`/`opacity`, sehingga
@@ -87,12 +87,13 @@ function IntroPlayer() {
       const startX = (w - box.width) / 2;
       const startY = (h - box.height) / 2;
 
-      // Tujuan: logo di navbar (diukur dari DOM). Cadangan: pojok kiri atas.
-      const target = document.querySelector('header a[aria-label="KINFOLK — Beranda"]')?.getBoundingClientRect();
-      const targetW = target && target.width > 0 ? target.width * 0.86 : Math.min(w * 0.3, 140);
-      const scale = targetW / box.width;
-      const endX = target ? target.left + (target.width - targetW) / 2 : 16;
-      const endY = target ? target.top + (target.height - box.height * scale) / 2 : 16;
+      // Tujuan: wordmark teks di navbar (font & jarak huruf sama), jadi kata
+      // mendarat tepat menimpanya. Cadangan: pojok kiri atas.
+      const target = document.querySelector("[data-intro-target]")?.getBoundingClientRect();
+      const ok = target && target.width > 0;
+      const scale = ok ? target.width / box.width : Math.min(w * 0.3, 140) / box.width;
+      const endX = ok ? target.left : 16;
+      const endY = ok ? target.top + (target.height - box.height * scale) / 2 : 16;
 
       letterRefs.current.forEach((letter, i) => {
         if (!letter) return;
@@ -122,7 +123,7 @@ function IntroPlayer() {
         1.15,
         GLIDE,
       );
-      // Kata memudar perlahan saat mendarat, menyatu dengan logo navbar di bawahnya.
+      // Kata memudar perlahan saat mendarat, menyatu dengan wordmark navbar di bawahnya.
       add(word, [{ opacity: 1 }, { opacity: 0 }], 2.75, 0.75, SINE);
       add(bg, [{ opacity: 1 }, { opacity: 0 }], 2.1, 1.25, SINE);
 

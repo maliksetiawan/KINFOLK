@@ -188,7 +188,7 @@ export default function KegiatanPage() {
               align="left"
               eyebrow="Tanya Jawab"
               title={<span id="faq-title">Ingin Ikut Kegiatan?</span>}
-              description="Beberapa pertanyaan yang paling sering kami terima dari calon kin."
+              description="Beberapa pertanyaan yang paling sering kami terima dari calon anggota."
             />
             <SocialLinks socials={communityProfile.socials} withLabel className="mt-8" />
           </Reveal>

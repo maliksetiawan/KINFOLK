@@ -8,7 +8,7 @@ import { memberSlug, type Member } from "@/data/kinfolk-data";
 import { useToday } from "@/lib/today";
 
 /**
- * Pojok Ulang Tahun: muncul otomatis di Beranda saat ada kin yang berulang tahun
+ * Pojok Ulang Tahun: muncul otomatis di Beranda saat ada anggota yang berulang tahun
  * hari ini (field `birthday: "MM-DD"` di data anggota). Tidak tampil bila tidak ada.
  */
 export default function BirthdayCorner({ members }: { members: Member[] }) {

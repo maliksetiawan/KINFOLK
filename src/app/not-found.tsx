@@ -34,7 +34,7 @@ export default function NotFound() {
             href="/anggota"
             className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.03] px-7 py-3 text-sm font-medium text-silver-200 transition hover:border-white/35 hover:text-white"
           >
-            Temui para kin
+            Temui keluarga kami
           </Link>
         </div>
       </Reveal>

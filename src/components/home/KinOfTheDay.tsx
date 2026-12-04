@@ -55,13 +55,13 @@ export default function KinOfTheDay({ members }: { members: Member[] }) {
         <div>
           <p className="flex items-center gap-3 text-xs font-medium uppercase tracking-[0.35em] text-azure-300">
             <Sparkles className="size-4" aria-hidden />
-            Kin Spotlight
+            Sorotan Keluarga
           </p>
           <h2 id="kotd-title" className="mt-4 font-display text-4xl font-semibold text-chrome sm:text-5xl">
             Sorotan Saat Ini
           </h2>
           <p className="mt-4 max-w-lg text-base leading-relaxed text-silver-400 sm:text-lg">
-            Setiap 10 menit, satu kin mendapat panggungnya sendiri di sini. Tunggu sebentar untuk melihat siapa
+            Setiap 10 menit, satu anggota mendapat panggungnya sendiri di sini. Tunggu sebentar untuk melihat siapa
             berikutnya!
           </p>
 

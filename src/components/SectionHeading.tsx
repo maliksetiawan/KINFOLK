@@ -24,7 +24,7 @@ export default function SectionHeading({
     <div className={cn(centered ? "mx-auto text-center" : "text-left", "max-w-2xl", className)}>
       <p
         className={cn(
-          "flex items-center gap-3 text-xs font-medium uppercase tracking-[0.35em] text-silver-500",
+          "relative z-10 flex items-center gap-3 text-xs font-medium uppercase tracking-[0.35em] text-silver-400",
           centered && "justify-center",
         )}
       >

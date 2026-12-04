@@ -23,7 +23,7 @@ export default function GabungPage() {
       <PageHeader
         eyebrow="Pintu Selalu Terbuka"
         title="Gabung KINFOLK"
-        description={`Sudah ${totalMemberCount} kin yang pulang ke rumah ini. Mau jadi yang berikutnya? Begini caranya.`}
+        description={`Sudah ${totalMemberCount} saudara yang pulang ke rumah ini. Mau jadi yang berikutnya? Begini caranya.`}
       />
 
       {/* ------------------------------------------------------- Langkah */}
@@ -54,7 +54,7 @@ export default function GabungPage() {
         </ol>
       </section>
 
-      {/* -------------------------------------------------------- Kin Code */}
+      {/* ------------------------------------------------- Pedoman Keluarga */}
       <section className="relative mt-24 px-4 pt-20 sm:px-6" aria-labelledby="kincode-title">
         <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
         <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
@@ -62,7 +62,7 @@ export default function GabungPage() {
             <SectionHeading
               align="left"
               eyebrow="Pedoman Keluarga"
-              title={<span id="kincode-title">Kin Code</span>}
+              title={<span id="kincode-title">Pedoman Keluarga</span>}
               description="Aturan sederhana yang menjaga rumah ini tetap hangat untuk semua."
             />
           </Reveal>
@@ -96,7 +96,7 @@ export default function GabungPage() {
               href="/anggota"
               className="group relative mt-6 inline-flex items-center gap-2 text-sm text-silver-300 transition hover:text-white"
             >
-              Kenalan dulu dengan para kin
+              Kenalan dulu dengan keluarga
               <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
             </Link>
           </div>

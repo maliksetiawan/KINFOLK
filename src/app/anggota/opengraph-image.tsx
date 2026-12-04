@@ -19,7 +19,7 @@ export default function Image() {
   return renderPageOg({
     eyebrow: "Keluarga Kami",
     title: "Anggota",
-    description: `${totalMemberCount} kin dalam tiga keluarga kecil — Ministers, Boys, dan Girls.`,
+    description: `${totalMemberCount} anggota dalam tiga keluarga kecil — Ministers, Boys, dan Girls.`,
     aside: <PhotoFan photos={photos} />,
   });
 }
