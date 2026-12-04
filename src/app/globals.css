@@ -265,7 +265,7 @@
   }
 }
 
-/* Pengaman intro Beranda: bila JavaScript gagal, tirai hilang sendiri. */
+/* Pengaman intro Beranda: bila JavaScript gagal/lama dimuat, tirai hilang sendiri. */
 @keyframes intro-failsafe {
   to {
     opacity: 0;
@@ -275,7 +275,7 @@
 }
 
 .intro-failsafe {
-  animation: intro-failsafe 0.4s ease 5s forwards;
+  animation: intro-failsafe 0.4s ease 8s forwards;
 }
 
 /* Di luar @layer agar mengalahkan class utility animasi. */
