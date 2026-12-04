@@ -38,7 +38,7 @@ export default function HeroLogo() {
       {/* Glow silver — bergerak berlawanan arah dengan logo untuk efek kedalaman */}
       <motion.div
         className="pointer-events-none absolute inset-0 flex items-center justify-center"
-        style={reduceMotion ? undefined : { x: glowX, y: glowY }}
+        style={{ x: glowX, y: glowY }}
         aria-hidden
       >
         <div className="h-1/2 w-3/4 animate-float-glow rounded-full bg-white/15 blur-[90px]" />
@@ -52,7 +52,7 @@ export default function HeroLogo() {
         initial={{ opacity: 0, scale: 0.94 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-        style={reduceMotion ? undefined : { x: logoX, y: logoY }}
+        style={{ x: logoX, y: logoY }}
       >
         <h1 className="sr-only">KINFOLK</h1>
         <Logo variant="hero" priority className="w-full" sizes="(min-width: 768px) 768px, 100vw" />

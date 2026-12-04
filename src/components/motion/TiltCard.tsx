@@ -56,7 +56,9 @@ export default function TiltCard({ children, className, maxTilt = 7 }: TiltCardP
     <motion.div
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      style={reduceMotion ? undefined : { rotateX, rotateY, transformPerspective: 1000 }}
+      // Style selalu sama di server & browser (hindari hydration mismatch); dengan
+      // "reduce motion" kartu tetap diam karena handlePointerMove tidak menggerakkannya.
+      style={{ rotateX, rotateY, transformPerspective: 1000 }}
       className={cn("relative h-full", className)}
     >
       {children}

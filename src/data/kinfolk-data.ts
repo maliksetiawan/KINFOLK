@@ -84,11 +84,12 @@ export interface Activity {
   title: string;
   /** Tanggal dalam format ISO (YYYY-MM-DD). */
   date: string;
-  location: string;
-  category: ActivityCategory;
+  /** Opsional — kegiatan asli belum tentu punya data lokasi/kategori/peserta. */
+  location?: string;
+  category?: ActivityCategory;
   summary: string;
   story: string;
-  attendees: number;
+  attendees?: number;
   /** Poin-poin momen penting, ditampilkan di lightbox. */
   highlights?: string[];
   coverImage: string;

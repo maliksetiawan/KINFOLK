@@ -28,11 +28,13 @@ export default function ActivityCardBody({
           className="absolute inset-0 bg-linear-to-t from-ink-950 via-ink-950/20 to-transparent"
           aria-hidden
         />
-        <CategoryBadge
-          category={activity.category}
-          label={activityCategoryLabels[activity.category]}
-          className="absolute left-4 top-4"
-        />
+        {activity.category ? (
+          <CategoryBadge
+            category={activity.category}
+            label={activityCategoryLabels[activity.category]}
+            className="absolute left-4 top-4"
+          />
+        ) : null}
         <span className="absolute bottom-3 right-4 flex items-center gap-1.5 rounded-full border border-white/15 bg-ink-950/70 px-2.5 py-1 text-xs text-silver-300 backdrop-blur">
           <Images className="size-3.5" aria-hidden />
           {activity.gallery.length} foto
@@ -45,15 +47,17 @@ export default function ActivityCardBody({
             <CalendarDays className="size-3.5" aria-hidden />
             <time dateTime={activity.date}>{formatDate(activity.date)}</time>
           </span>
-          <span className="flex items-center gap-1.5">
-            <MapPin className="size-3.5" aria-hidden />
-            {activity.location}
-          </span>
+          {activity.location ? (
+            <span className="flex items-center gap-1.5">
+              <MapPin className="size-3.5" aria-hidden />
+              {activity.location}
+            </span>
+          ) : null}
         </div>
         <h3 className="mt-3 font-display text-lg font-semibold leading-snug text-silver-100 transition group-hover:text-white">
           {activity.title}
         </h3>
-        <p className="mt-2 text-sm leading-relaxed text-silver-400">{activity.summary}</p>
+        <p className="mt-2 line-clamp-3 text-sm leading-relaxed whitespace-pre-line text-silver-400">{activity.summary}</p>
       </div>
     </>
   );

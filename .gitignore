@@ -40,3 +40,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Foto kegiatan mentah & bahan video: disimpan di Supabase/lokal, jangan ikut ke repo/website
+/public/fotokegiatan/
+/public/lagu/

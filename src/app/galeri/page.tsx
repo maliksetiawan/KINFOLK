@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { features } from "@/config/features";
 import MemoryWall, { type Polaroid } from "@/components/MemoryWall";
 import PageHeader from "@/components/PageHeader";
 import { allMembers, memberGroups, memberLabel, memberSlug } from "@/data/kinfolk-data";
@@ -33,6 +35,9 @@ function buildPolaroids(): Polaroid[] {
 }
 
 export default function GaleriPage() {
+  // Galeri sedang diturunkan — nyalakan lagi lewat features.gallery.
+  if (!features.gallery) notFound();
+
   return (
     <>
       <PageHeader

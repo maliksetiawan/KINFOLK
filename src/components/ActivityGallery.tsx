@@ -1,17 +1,13 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { useLayoutEffect, useMemo, useState } from "react";
+import { Hourglass } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import ActivityCardBody from "@/components/ActivityCardBody";
 import ActivityLightbox from "@/components/ActivityLightbox";
 import TiltCard from "@/components/motion/TiltCard";
-import { categoryIcons } from "@/components/CategoryBadge";
-import { activityCategoryLabels, type Activity, type ActivityCategory } from "@/data/kinfolk-data";
+import type { Activity } from "@/data/kinfolk-data";
 import { cn } from "@/lib/format";
-
-type CategoryFilter = "Semua" | ActivityCategory;
-
-const categoryFilters: CategoryFilter[] = ["Semua", "Gathering", "Meetup", "Gaming"];
 
 interface LightboxState {
   activityId: string;
@@ -22,10 +18,41 @@ interface LightboxState {
 interface ActivityGalleryProps {
   /** Daftar kegiatan, sudah diurutkan dari yang terbaru. */
   activities: Activity[];
+  /** Tahun untuk tab filter, terbaru dulu (mis. ["2026", "2025", "2024", "2023"]). */
+  years: string[];
 }
 
-export default function ActivityGallery({ activities }: ActivityGalleryProps) {
-  const [activeFilter, setActiveFilter] = useState<CategoryFilter>("Semua");
+export default function ActivityGallery({ activities, years }: ActivityGalleryProps) {
+  const filters = ["Semua", ...years];
+  const [activeFilter, setActiveFilter] = useState("Semua");
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // Tautan "#tahun-2023" (kartu tahun di atas, atau link yang dibagikan) memilih tab
+  // tahun itu lalu menggulir ke galeri.
+  useEffect(() => {
+    const select = (hash: string, smooth: boolean) => {
+      const year = /^#tahun-(\d{4})$/.exec(hash)?.[1];
+      if (!year || !years.includes(year)) return false;
+      setActiveFilter(year);
+      rootRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+      return true;
+    };
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="#tahun-"]');
+      if (!link || !select(link.hash, true)) return;
+      event.preventDefault();
+      history.replaceState(null, "", link.hash);
+    };
+    const onHashChange = () => select(window.location.hash, true);
+    const initial = window.setTimeout(() => select(window.location.hash, false), 0);
+    document.addEventListener("click", onClick);
+    window.addEventListener("hashchange", onHashChange);
+    return () => {
+      window.clearTimeout(initial);
+      document.removeEventListener("click", onClick);
+      window.removeEventListener("hashchange", onHashChange);
+    };
+  }, [years]);
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
 
   // Next.js menyembunyikan (bukan unmount) halaman saat navigasi. Tutup lightbox
@@ -38,7 +65,7 @@ export default function ActivityGallery({ activities }: ActivityGalleryProps) {
     () =>
       activeFilter === "Semua"
         ? activities
-        : activities.filter((activity) => activity.category === activeFilter),
+        : activities.filter((activity) => activity.date.startsWith(activeFilter)),
     [activities, activeFilter],
   );
 
@@ -47,15 +74,18 @@ export default function ActivityGallery({ activities }: ActivityGalleryProps) {
     : undefined;
 
   return (
-    <div>
+    <div ref={rootRef} className="scroll-mt-28">
       <div
         role="tablist"
-        aria-label="Filter kategori kegiatan"
+        aria-label="Filter tahun kegiatan"
         className="-mx-4 flex justify-start gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:justify-center sm:px-0"
       >
-        {categoryFilters.map((filter) => {
+        {filters.map((filter) => {
           const active = filter === activeFilter;
-          const Icon = filter === "Semua" ? null : categoryIcons[filter];
+          const count =
+            filter === "Semua"
+              ? activities.length
+              : activities.filter((activity) => activity.date.startsWith(filter)).length;
           return (
             <button
               key={filter}
@@ -80,8 +110,19 @@ export default function ActivityGallery({ activities }: ActivityGalleryProps) {
                 />
               ) : null}
               <span className="relative flex items-center gap-2 font-medium">
-                {Icon ? <Icon className="size-4" aria-hidden /> : null}
-                {filter === "Semua" ? "Semua" : activityCategoryLabels[filter]}
+                {filter}
+                {count ? (
+                  <span className={cn("text-xs", active ? "text-ink-700" : "text-silver-500")}>{count}</span>
+                ) : (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-px text-[10px] tracking-wider uppercase",
+                      active ? "bg-ink-950/10 text-ink-700" : "bg-white/10 text-silver-400",
+                    )}
+                  >
+                    soon
+                  </span>
+                )}
               </span>
             </button>
           );
@@ -116,16 +157,28 @@ export default function ActivityGallery({ activities }: ActivityGalleryProps) {
       </motion.ul>
 
       {visibleActivities.length === 0 ? (
-        <p className="surface mt-10 rounded-2xl px-6 py-14 text-center text-sm text-silver-500">
-          Belum ada kegiatan untuk kategori ini.
-        </p>
+        <div className="surface mt-10 flex flex-col items-center rounded-3xl px-6 py-16 text-center">
+          <span className="flex size-14 items-center justify-center rounded-2xl border border-white/15 bg-linear-to-b from-white/15 to-transparent text-white">
+            <Hourglass className="size-6" aria-hidden />
+          </span>
+          <span className="mt-5 rounded-full border border-azure-300/30 bg-azure-500/15 px-3 py-1 text-xs font-medium tracking-[0.25em] text-azure-300 uppercase">
+            Coming Soon
+          </span>
+          <p className="mt-4 font-display text-2xl font-semibold text-chrome">Kegiatan {activeFilter}</p>
+          <p className="mt-2 max-w-md text-sm leading-relaxed text-silver-400">
+            Cerita dan foto kegiatan tahun {activeFilter} sedang kami kumpulkan. Nantikan, ya!
+          </p>
+        </div>
       ) : null}
 
       <AnimatePresence>
         {selectedActivity && lightbox ? (
           <ActivityLightbox
-            key={selectedActivity.id}
+            key="lightbox"
             activity={selectedActivity}
+            previousActivity={visibleActivities[visibleActivities.indexOf(selectedActivity) - 1]}
+            nextActivity={visibleActivities[visibleActivities.indexOf(selectedActivity) + 1]}
+            onChangeActivity={(activity, direction) => setLightbox({ activityId: activity.id, photoIndex: 0, direction })}
             photoIndex={lightbox.photoIndex}
             direction={lightbox.direction}
             onChangePhoto={(photoIndex, direction) =>
