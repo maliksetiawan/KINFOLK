@@ -313,17 +313,28 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
   useEffect(() => {
     if (localStorage.getItem(STORAGE_KEY) === "off") return;
     const timer = window.setTimeout(() => void ensurePlayer(true), AUTOSTART_DELAY_MS);
-    const onInteract = () => {
-      if (mutedRef.current) unmute();
-      else void ensurePlayer(true);
-    };
     const options = { capture: true } as const;
+    const stopListening = () => {
+      window.removeEventListener("pointerdown", onInteract, options);
+      window.removeEventListener("keydown", onInteract, options);
+    };
+    // Hanya untuk interaksi PERTAMA: nyalakan suara / mulai pemutar, lalu berhenti
+    // mendengarkan. Setelah itu klik di mana pun tidak boleh memutar ulang lagu
+    // yang sudah dijeda pengunjung.
+    function onInteract() {
+      if (localStorage.getItem(STORAGE_KEY) === "off") return stopListening();
+      if (mutedRef.current) {
+        unmute();
+        return stopListening();
+      }
+      if (!playerRef.current) void ensurePlayer(true);
+      else stopListening();
+    }
     window.addEventListener("pointerdown", onInteract, options);
     window.addEventListener("keydown", onInteract, options);
     return () => {
       window.clearTimeout(timer);
-      window.removeEventListener("pointerdown", onInteract, options);
-      window.removeEventListener("keydown", onInteract, options);
+      stopListening();
     };
     // Hanya dipasang sekali saat halaman dibuka.
     // eslint-disable-next-line react-hooks/exhaustive-deps

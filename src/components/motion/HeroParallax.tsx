@@ -17,13 +17,15 @@ interface HeroParallaxProps {
 export default function HeroParallax({ children, className }: HeroParallaxProps) {
   const reduceMotion = useReducedMotion();
   const { scrollY } = useScroll();
-  const y = useTransform(scrollY, [0, 700], [0, 140]);
-  const scale = useTransform(scrollY, [0, 700], [1, 0.93]);
-  const opacity = useTransform(scrollY, [0, 550], [1, 0]);
+  // Dengan "reduce motion" rentangnya datar (tidak bergerak). Style selalu dipasang
+  // agar HTML server & browser sama (hindari hydration mismatch).
+  const y = useTransform(scrollY, [0, 700], [0, reduceMotion ? 0 : 140]);
+  const scale = useTransform(scrollY, [0, 700], [1, reduceMotion ? 1 : 0.93]);
+  const opacity = useTransform(scrollY, [0, 550], [1, reduceMotion ? 1 : 0]);
 
   return (
     <motion.div
-      style={reduceMotion ? undefined : { y, scale, opacity }}
+      style={{ y, scale, opacity }}
       className={`mix-blend-screen ${className ?? ""}`}
     >
       {children}

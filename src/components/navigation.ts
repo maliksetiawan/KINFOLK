@@ -12,7 +12,8 @@ export const navItems: NavItem[] = [
   { href: "/sejarah", label: "Sejarah", soon: !features.history },
   { href: "/anggota", label: "Anggota" },
   { href: "/kegiatan", label: "Kegiatan", soon: !features.activities },
-  { href: "/galeri", label: "Galeri" },
+  // Galeri sedang diturunkan (features.gallery) — tidak tampil di menu.
+  ...(features.gallery ? [{ href: "/galeri" as const, label: "Galeri" }] : []),
   { href: "/buku-tamu", label: "Buku Tamu" },
 ];
 

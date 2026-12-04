@@ -14,10 +14,13 @@ export interface FeatureFlags {
   activities: boolean;
   /** Statistik komunitas & cerita asal-usul di section "Tentang Kami". */
   communityFacts: boolean;
+  /** Halaman Galeri (papan polaroid). `false` = disembunyikan dari menu & /galeri jadi 404. */
+  gallery: boolean;
 }
 
 export const features: FeatureFlags = {
   history: true,
   activities: true,
   communityFacts: true,
+  gallery: false,
 };

@@ -1,46 +1,24 @@
 import type { Metadata } from "next";
-import { CalendarHeart as CalendarHeartIcon } from "lucide-react";
-import { ComingSoonPage } from "@/components/ComingSoon";
-import { features } from "@/config/features";
-import { CalendarDays, ChevronDown, Clock, MapPin } from "lucide-react";
+import { ArrowDown, CalendarDays, CalendarHeart as CalendarHeartIcon, ChevronDown, Hourglass, Images } from "lucide-react";
 import ActivityGallery from "@/components/ActivityGallery";
-import CategoryBadge, { categoryIcons } from "@/components/CategoryBadge";
+import { ComingSoonPage } from "@/components/ComingSoon";
 import TiltCard from "@/components/motion/TiltCard";
 import PageHeader from "@/components/PageHeader";
 import Reveal from "@/components/Reveal";
 import SectionHeading from "@/components/SectionHeading";
 import { SocialLinks } from "@/components/SocialIcon";
-import {
-  activities,
-  activityCategoryInfo,
-  activityCategoryLabels,
-  activityFaqs,
-  communityProfile,
-  getActivitiesSortedByDate,
-  upcomingEvents,
-  type ActivityCategory,
-} from "@/data/kinfolk-data";
-import { formatDate } from "@/lib/format";
+import { features } from "@/config/features";
+import { activityFaqs, communityProfile } from "@/data/kinfolk-data";
+import { activityYearRange, getActivityYears, toActivities } from "@/lib/activityPhotos";
 
 export const metadata: Metadata = {
   title: "Kegiatan",
-  description: "Galeri gathering, meetup, dan gaming/online event yang telah dilalui keluarga KINFOLK.",
-  openGraph: { title: "Kegiatan — KINFOLK", description: "Galeri gathering, meetup, dan gaming/online event yang telah dilalui keluarga KINFOLK." },
-  twitter: { card: "summary_large_image", title: "Kegiatan — KINFOLK", description: "Galeri gathering, meetup, dan gaming/online event yang telah dilalui keluarga KINFOLK." },
+  description: "Jejak kegiatan keluarga KINFOLK dari tahun ke tahun — bukber, karaoke, movie date, sampai mini gathering.",
+  openGraph: { title: "Kegiatan — KINFOLK", description: "Jejak kegiatan keluarga KINFOLK dari tahun ke tahun." },
+  twitter: { card: "summary_large_image", title: "Kegiatan — KINFOLK", description: "Jejak kegiatan keluarga KINFOLK dari tahun ke tahun." },
 };
 
-const categories = Object.keys(activityCategoryInfo) as ActivityCategory[];
-
-function shortDateParts(isoDate: string): { day: string; month: string; year: string } {
-  const date = new Date(`${isoDate}T00:00:00Z`);
-  return {
-    day: String(date.getUTCDate()).padStart(2, "0"),
-    month: new Intl.DateTimeFormat("id-ID", { month: "short", timeZone: "UTC" }).format(date),
-    year: String(date.getUTCFullYear()),
-  };
-}
-
-export default function KegiatanPage() {
+export default async function KegiatanPage() {
   if (!features.activities) {
     return (
       <ComingSoonPage
@@ -52,56 +30,71 @@ export default function KegiatanPage() {
     );
   }
 
-  const sortedActivities = getActivitiesSortedByDate();
+  const activityYears = await getActivityYears();
+  const activities = toActivities(activityYears);
+  const years = activityYearRange(activityYears);
 
   return (
     <>
       <PageHeader
         eyebrow="Jejak Kebersamaan"
         title="Kegiatan KINFOLK"
-        description="Dari kopdar santai hingga grand final liga — setiap kegiatan adalah cerita. Klik kartu untuk membuka galeri fotonya."
+        description="Dari bukber, karaoke, sampai mini gathering — setiap kegiatan adalah cerita. Klik kartu untuk membuka galeri fotonya."
       />
 
-      {/* ================================================ Jenis kegiatan */}
-      <section className="px-4 sm:px-6" aria-labelledby="categories-title">
+      {/* ================================================ Ringkasan per tahun */}
+      <section className="px-4 sm:px-6" aria-labelledby="years-title">
         <div className="mx-auto max-w-6xl">
-          <h2 id="categories-title" className="sr-only">
-            Jenis kegiatan
+          <h2 id="years-title" className="sr-only">
+            Kegiatan per tahun
           </h2>
-          <ul className="grid gap-5 md:grid-cols-3">
-            {categories.map((category, index) => {
-              const Icon = categoryIcons[category];
-              const info = activityCategoryInfo[category];
-              const count = activities.filter((activity) => activity.category === category).length;
+          <ul className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+            {[...years].reverse().map((year, index) => {
+              const group = activityYears.find((item) => item.year === year);
+              const count = group?.albums.length ?? 0;
+              const photos = group?.albums.reduce((total, album) => total + album.photos.length, 0) ?? 0;
               return (
-                <li key={category}>
-                  <Reveal delay={index * 0.1} className="h-full">
+                <li key={year}>
+                  <Reveal delay={index * 0.08} className="h-full">
                     <TiltCard className="rounded-3xl">
-                      <div className="surface relative h-full overflow-hidden rounded-3xl p-7">
+                      <a
+                        href={`#tahun-${year}`}
+                        aria-label={`Lihat kegiatan ${year}`}
+                        className="surface group relative block h-full overflow-hidden rounded-3xl p-6 transition duration-500 hover:border-white/25 sm:p-7"
+                      >
                         <div
-                          className="pointer-events-none absolute -bottom-12 -right-12 size-44 rounded-full bg-azure-500/20 blur-3xl"
+                          className="pointer-events-none absolute -right-12 -bottom-12 size-44 rounded-full bg-azure-500/20 blur-3xl"
                           aria-hidden
                         />
-                        <Icon
-                          className="pointer-events-none absolute -bottom-4 -right-4 size-28 text-white/[0.04]"
+                        <CalendarDays
+                          className="pointer-events-none absolute -right-4 -bottom-4 size-28 text-white/[0.04]"
                           aria-hidden
                         />
                         <span className="relative flex size-12 items-center justify-center rounded-2xl border border-white/15 bg-linear-to-b from-white/15 to-transparent text-white">
-                          <Icon className="size-5" aria-hidden />
+                          <CalendarDays className="size-5" aria-hidden />
                         </span>
-                        <h3 className="relative mt-5 font-display text-xl font-semibold text-silver-50">
-                          {activityCategoryLabels[category]}
-                        </h3>
-                        <p className="relative mt-2 text-sm leading-relaxed text-silver-400">{info.description}</p>
+                        <h3 className="relative mt-5 font-display text-3xl font-semibold text-chrome">{year}</h3>
+                        <p className="relative mt-2 text-sm leading-relaxed text-silver-400">
+                          {count ? `${count} kegiatan terdokumentasi.` : "Dokumentasinya sedang kami kumpulkan."}
+                        </p>
                         <div className="relative mt-5 flex items-center gap-4 border-t border-white/10 pt-4 text-xs text-silver-400">
-                          <span className="flex items-center gap-1.5">
-                            <Clock className="size-3.5" aria-hidden />
-                            {info.frequency}
-                          </span>
-                          <span className="text-silver-600">•</span>
-                          <span>{count} terdokumentasi</span>
+                          {count ? (
+                            <span className="flex items-center gap-1.5">
+                              <Images className="size-3.5" aria-hidden />
+                              {photos} foto
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-1.5 rounded-full border border-azure-300/30 bg-azure-500/15 px-2.5 py-0.5 font-medium tracking-[0.15em] text-azure-300 uppercase">
+                              <Hourglass className="size-3" aria-hidden />
+                              Coming Soon
+                            </span>
+                          )}
+                          <ArrowDown
+                            className="ml-auto size-4 text-silver-500 transition duration-300 group-hover:translate-y-0.5 group-hover:text-white"
+                            aria-hidden
+                          />
                         </div>
-                      </div>
+                      </a>
                     </TiltCard>
                   </Reveal>
                 </li>
@@ -119,63 +112,10 @@ export default function KegiatanPage() {
             <SectionHeading
               eyebrow="Arsip"
               title={<span id="gallery-title">Galeri Kegiatan</span>}
-              description="Setiap kartu menyimpan cerita, sorotan acara, dan foto-foto yang bisa kamu jelajahi."
+              description="Setiap kartu menyimpan cerita dan foto-foto yang bisa kamu jelajahi."
             />
           </Reveal>
-          <ActivityGallery activities={sortedActivities} />
-        </div>
-      </section>
-
-      {/* ============================================== Agenda mendatang */}
-      <section className="relative mt-24 px-4 pt-20 sm:mt-28 sm:px-6" aria-labelledby="upcoming-title">
-        <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
-        <div className="mx-auto max-w-6xl">
-          <Reveal>
-            <SectionHeading
-              align="left"
-              eyebrow="Segera"
-              title={<span id="upcoming-title">Agenda Mendatang</span>}
-              description="Catat tanggalnya! Detail dan pendaftaran diumumkan lewat media sosial KINFOLK."
-            />
-          </Reveal>
-          <ol className="mt-10 space-y-4">
-            {upcomingEvents.map((event, index) => {
-              const parts = shortDateParts(event.date);
-              return (
-                <li key={event.id}>
-                  <Reveal delay={index * 0.08}>
-                    <article className="surface group flex flex-col gap-5 rounded-3xl p-5 transition duration-500 hover:border-white/25 sm:flex-row sm:items-center sm:p-6">
-                      <div className="flex size-20 shrink-0 flex-col items-center justify-center rounded-2xl border border-azure-300/30 bg-linear-to-b from-azure-500/25 to-azure-600/5 text-center">
-                        <span className="font-display text-3xl font-semibold leading-none text-white">{parts.day}</span>
-                        <span className="mt-1 text-[11px] uppercase tracking-[0.2em] text-azure-300">
-                          {parts.month} {parts.year}
-                        </span>
-                      </div>
-                      <div className="flex-1">
-                        <CategoryBadge category={event.category} label={activityCategoryLabels[event.category]} />
-                        <h3 className="mt-3 font-display text-xl font-semibold text-silver-50">{event.title}</h3>
-                        <p className="mt-1 text-sm leading-relaxed text-silver-400">{event.description}</p>
-                      </div>
-                      <dl className="flex shrink-0 flex-row gap-4 text-xs text-silver-400 sm:flex-col sm:gap-1.5 sm:text-right">
-                        <div className="flex items-center gap-1.5 sm:justify-end">
-                          <dt className="sr-only">Tanggal</dt>
-                          <CalendarDays className="size-3.5" aria-hidden />
-                          <dd>
-                            <time dateTime={event.date}>{formatDate(event.date)}</time>
-                          </dd>
-                        </div>
-                        <div className="flex items-center gap-1.5 sm:justify-end">
-                          <dt className="sr-only">Lokasi</dt>
-                          <MapPin className="size-3.5" aria-hidden />
-                          <dd>{event.location}</dd>
-                        </div>
-                      </dl>
-                    </article>
-                  </Reveal>
-                </li>
-              );
-            })}
-          </ol>
+          <ActivityGallery activities={activities} years={years} />
         </div>
       </section>
 

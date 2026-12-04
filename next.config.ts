@@ -18,6 +18,14 @@ const nextConfig: NextConfig = {
         pathname: "/seed/**",
         search: "",
       },
+      // Foto kegiatan dari Supabase Storage (bucket publik "kegiatan").
+      {
+        protocol: "https",
+        hostname: "*.supabase.co",
+        port: "",
+        pathname: "/storage/v1/object/public/kegiatan/**",
+        search: "",
+      },
       // Thumbnail video YouTube (cover soundtrack).
       {
         protocol: "https",

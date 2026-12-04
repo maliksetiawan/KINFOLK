@@ -33,7 +33,6 @@ import {
   activityCategoryLabels,
   allMembers,
   communityProfile,
-  getLatestActivities,
   boys,
   girls,
   memberGroups,
@@ -43,12 +42,13 @@ import {
   totalMemberCount,
 } from "@/data/kinfolk-data";
 import { features } from "@/config/features";
+import { getActivityYears, toActivities } from "@/lib/activityPhotos";
 import { cn, formatDate } from "@/lib/format";
 
 const valueIcons = [TreeDeciduous, KeyRound, Sprout] as const;
 
-export default function HomePage() {
-  const latestActivities = getLatestActivities(3);
+export default async function HomePage() {
+  const latestActivities = features.activities ? toActivities(await getActivityYears()).slice(0, 3) : [];
 
   return (
     <>
@@ -290,7 +290,7 @@ export default function HomePage() {
       )}
 
       {/* ======================================================= Kegiatan */}
-      {features.activities ? (
+      {features.activities && latestActivities.length > 0 ? (
       <section className="relative px-4 py-20 sm:px-6 sm:py-28" aria-labelledby="kegiatan-title">
         <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
         <div className="mx-auto max-w-6xl">
@@ -342,11 +342,13 @@ export default function HomePage() {
                         className="absolute inset-0 bg-linear-to-t from-ink-950 via-ink-950/40 to-transparent"
                         aria-hidden
                       />
-                      <CategoryBadge
-                        category={activity.category}
-                        label={activityCategoryLabels[activity.category]}
-                        className="absolute left-5 top-5"
-                      />
+                      {activity.category ? (
+                        <CategoryBadge
+                          category={activity.category}
+                          label={activityCategoryLabels[activity.category]}
+                          className="absolute left-5 top-5"
+                        />
+                      ) : null}
 
                       <div className={cn("relative", featured ? "p-6 sm:p-8" : "p-5")}>
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-silver-300">
@@ -354,10 +356,12 @@ export default function HomePage() {
                             <CalendarDays className="size-3.5" aria-hidden />
                             <time dateTime={activity.date}>{formatDate(activity.date)}</time>
                           </span>
-                          <span className="flex items-center gap-1.5">
-                            <MapPin className="size-3.5" aria-hidden />
-                            {activity.location}
-                          </span>
+                          {activity.location ? (
+                            <span className="flex items-center gap-1.5">
+                              <MapPin className="size-3.5" aria-hidden />
+                              {activity.location}
+                            </span>
+                          ) : null}
                         </div>
                         <h3
                           className={cn(
