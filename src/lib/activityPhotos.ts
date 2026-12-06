@@ -1,6 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { supabaseConfig } from "@/config/site";
-import { activityTimeline } from "@/data/activity-timeline";
+import { activityTimeline, hiddenActivityFolders } from "@/data/activity-timeline";
 import type { Activity } from "@/data/kinfolk-data";
 
 /**
@@ -42,7 +42,10 @@ const IMAGE_FILE = /\.(jpe?g|png|webp|avif|gif)$/i;
 const DATE_PREFIX = /^(\d{2})-(\d{2})\s+/;
 
 function headers(): Record<string, string> {
-  const result: Record<string, string> = { apikey: apiKey ?? "", "Content-Type": "application/json" };
+  const result: Record<string, string> = {
+    apikey: apiKey ?? "",
+    "Content-Type": "application/json",
+  };
   // Anon key lama berupa JWT dan perlu header Authorization; publishable key baru tidak.
   if (apiKey && !apiKey.startsWith("sb_")) result.Authorization = `Bearer ${apiKey}`;
   return result;
@@ -52,7 +55,12 @@ async function list(prefix: string): Promise<StorageItem[]> {
   const response = await fetch(`${url}/storage/v1/object/list/${ACTIVITY_BUCKET}`, {
     method: "POST",
     headers: headers(),
-    body: JSON.stringify({ prefix, limit: 1000, offset: 0, sortBy: { column: "name", order: "asc" } }),
+    body: JSON.stringify({
+      prefix,
+      limit: 1000,
+      offset: 0,
+      sortBy: { column: "name", order: "asc" },
+    }),
   });
   if (!response.ok) {
     console.error(`[activity-photos] list "${prefix}" gagal: ${response.status} ${await response.text()}`);
@@ -80,18 +88,34 @@ function publicUrl(path: string): string {
   return `${url}/storage/v1/object/public/${ACTIVITY_BUCKET}/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+/** Pindahkan foto bernama `cover` (bila ada) ke urutan pertama — jadi sampul kartu. */
+function withCover(photos: ActivityPhoto[], cover?: string): ActivityPhoto[] {
+  if (!cover) return photos;
+  const target = `/${encodeURIComponent(cover)}`;
+  const index = photos.findIndex((photo) => photo.src.endsWith(target));
+  return index > 0 ? [photos[index]!, ...photos.slice(0, index), ...photos.slice(index + 1)] : photos;
+}
+
 /** Folder & foto lepas di satu folder tahun, langsung dari Supabase. */
 async function readYearFromStorage(year: string): Promise<Map<string, ActivityPhoto[]>> {
   const albums = new Map<string, ActivityPhoto[]>();
   const items = await list(`${year}/`);
 
+  const hidden = new Set(hiddenActivityFolders.map(normalize));
   await Promise.all(
-    items.filter(isFolder).map(async (folder) => {
-      const photos = (await list(`${year}/${folder.name}/`))
-        .filter(isPhoto)
-        .map((file) => ({ src: publicUrl(`${year}/${folder.name}/${file.name}`), alt: folder.name.replace(DATE_PREFIX, "") }));
-      if (photos.length) albums.set(folder.name, photos);
-    }),
+    items
+      .filter((item) => isFolder(item) && !hidden.has(normalize(`${year}/${item.name}`)))
+      .map(async (folder) => {
+        const photos = (await list(`${year}/${folder.name}/`))
+          .filter(isPhoto)
+          // File bernama "...cover..." selalu paling depan → jadi sampul kartu.
+          .sort((a, b) => Number(/cover/i.test(b.name)) - Number(/cover/i.test(a.name)))
+          .map((file) => ({
+            src: publicUrl(`${year}/${folder.name}/${file.name}`),
+            alt: folder.name.replace(DATE_PREFIX, ""),
+          }));
+        if (photos.length) albums.set(folder.name, photos);
+      }),
   );
 
   // Foto yang langsung ditaruh di folder tahun: dikelompokkan per nama file ("tanatap (2).jpg" → "Tanatap").
@@ -117,7 +141,9 @@ export async function getActivityYears(): Promise<ActivityYear[]> {
   let storageYears: string[] = [];
   if (url && apiKey) {
     try {
-      storageYears = (await list("")).filter((item) => isFolder(item) && /^\d{4}$/.test(item.name)).map((item) => item.name);
+      storageYears = (await list(""))
+        .filter((item) => isFolder(item) && /^\d{4}$/.test(item.name))
+        .map((item) => item.name);
     } catch (error) {
       console.error("[activity-photos]", error);
     }
@@ -150,7 +176,7 @@ export async function getActivityYears(): Promise<ActivityYear[]> {
             title: activity.title,
             description: activity.description,
             location: activity.location,
-            photos: (match?.photos ?? []).map((photo) => ({ ...photo, alt: activity.title })),
+            photos: withCover(match?.photos ?? [], activity.cover).map((photo) => ({ ...photo, alt: activity.title })),
           };
         });
 
@@ -167,7 +193,10 @@ export async function getActivityYears(): Promise<ActivityYear[]> {
 
       albums.sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999"));
       // Kegiatan tanpa foto disembunyikan dulu — muncul sendiri setelah fotonya di-upload.
-      return { year, albums: albums.filter((album) => album.photos.length > 0) };
+      return {
+        year,
+        albums: albums.filter((album) => album.photos.length > 0),
+      };
     }),
   );
 
@@ -193,7 +222,10 @@ export function toActivities(years: ActivityYear[]): Activity[] {
         summary: album.description?.split(/\n\s*\n/)[0] ?? "",
         story: album.description ?? "",
         coverImage: album.photos[0]?.src ?? "",
-        gallery: album.photos.map((photo, index) => ({ src: photo.src, alt: `${album.title} — foto ${index + 1}` })),
+        gallery: album.photos.map((photo, index) => ({
+          src: photo.src,
+          alt: `${album.title} — foto ${index + 1}`,
+        })),
       })),
     )
     .sort((a, b) => b.date.localeCompare(a.date));

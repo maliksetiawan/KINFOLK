@@ -47,15 +47,14 @@ export default function Navbar() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <header
-      className={cn(
-        "fixed inset-x-0 top-0 z-50 border-b bg-ink-950 transition-colors duration-300",
-        scrolled || menuOpen ? "border-white/10" : "border-transparent",
-      )}
-    >
+    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-2 sm:px-4 sm:pt-3">
       <nav
         aria-label="Navigasi utama"
-        className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:h-20 sm:px-6"
+        className={cn(
+          "liquid-glass relative mx-auto flex h-14 max-w-6xl items-center justify-between rounded-full pl-5 pr-2 transition-[background-color] duration-500 sm:h-16 sm:pl-7 sm:pr-3",
+          // Di paling atas halaman kacanya lebih bening; saat di-scroll sedikit lebih pekat.
+          scrolled || menuOpen ? "[--glass-tint:0.5]" : "[--glass-tint:0.28]",
+        )}
       >
         <Link href="/" onNavigate={closeMenu} aria-label="KINFOLK — Beranda" className="shrink-0">
           {/* Wordmark teks — sama persis dengan kata di intro Beranda, jadi intro mendarat tepat di sini. */}
@@ -130,10 +129,12 @@ export default function Navbar() {
           aria-expanded={menuOpen}
           aria-controls="mobile-menu"
           aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
-          className="flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-silver-200 transition hover:border-white/30 lg:hidden"
+          className="flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-silver-200 transition hover:border-white/30 lg:hidden"
         >
           {menuOpen ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
         </button>
+
+        <ScrollProgress className="inset-x-8 bottom-0" />
       </nav>
 
       {/* Mobile menu */}
@@ -146,7 +147,7 @@ export default function Navbar() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
-            className="overflow-hidden border-t border-white/10 lg:hidden"
+            className="liquid-glass relative mx-auto mt-2 max-w-6xl overflow-hidden rounded-3xl [--glass-tint:0.7] lg:hidden"
           >
             <ul className="flex flex-col gap-1 px-4 py-4">
               {navItems.map((item, index) => {
@@ -207,8 +208,6 @@ export default function Navbar() {
           </motion.div>
         ) : null}
       </AnimatePresence>
-
-      <ScrollProgress />
     </header>
   );
 }

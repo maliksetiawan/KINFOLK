@@ -124,6 +124,56 @@
   );
 }
 
+/*
+ * Liquid glass — untuk elemen yang "mengambang" (navbar, pemutar musik, tombol
+ * di atas foto). Kaca sedikit gelap agar teks tetap terbaca, kilau di tepi atas,
+ * pantulan tipis di pinggir, dan bayangan dalam. Elemen wajib `relative`/`absolute`/`fixed`.
+ * Warna tepi bisa diganti lewat variabel --glass-border.
+ */
+@utility liquid-glass {
+  background-color: rgb(8 16 38 / var(--glass-tint, 0.42));
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.1) 0%,
+    rgb(255 255 255 / 0.03) 42%,
+    rgb(255 255 255 / 0.015) 60%,
+    rgb(255 255 255 / 0.05) 100%
+  );
+  border: 1px solid var(--glass-border, rgb(255 255 255 / 0.14));
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.32),
+    inset 0 -1px 0 0 rgb(255 255 255 / 0.06),
+    inset 0 0 22px 0 rgb(157 180 255 / 0.07),
+    0 14px 40px -14px rgb(1 4 14 / 0.75);
+  backdrop-filter: blur(18px) saturate(150%) brightness(1.05);
+
+  /* Pantulan cahaya di tepi kaca (kiri-atas terang, kanan-bawah samar). */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.55),
+      rgb(255 255 255 / 0.08) 28%,
+      transparent 50%,
+      rgb(157 180 255 / 0.12) 75%,
+      rgb(255 255 255 / 0.3)
+    );
+    mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    mask-clip: content-box, border-box;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+}
+
+/* Kaca lebih pekat untuk panel yang banyak teksnya (mis. daftar putar). */
+@utility liquid-glass-strong {
+  --glass-tint: 0.72;
+}
+
 /* Sembunyikan scrollbar pada track geser horizontal (tetap bisa di-scroll). */
 @utility no-scrollbar {
   scrollbar-width: none;
@@ -152,25 +202,8 @@
   }
 
   body {
-    background-color: var(--color-ink-950);
-    background-image:
-      radial-gradient(
-        ellipse 80% 55% at 50% -5%,
-        rgb(74 108 247 / 0.16),
-        transparent 70%
-      ),
-      radial-gradient(
-        ellipse 55% 45% at 0% 60%,
-        rgb(47 79 214 / 0.12),
-        transparent 70%
-      ),
-      radial-gradient(
-        ellipse 60% 45% at 100% 100%,
-        rgb(157 180 255 / 0.1),
-        transparent 70%
-      ),
-      linear-gradient(180deg, #0a1630 0%, #050b1a 55%, #071029 100%);
-    background-attachment: fixed;
+    /* Latar transparan: aurora (<AuroraBackground>) tampil di belakang konten. */
+    background-color: transparent;
     color: var(--color-silver-300);
   }
 
@@ -278,6 +311,85 @@
   animation: intro-failsafe 0.4s ease 8s forwards;
 }
 
+
+/* --------------------------------------------------------- Latar aurora */
+.aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+}
+
+.aurora-blob-1 {
+  top: -28vmax;
+  left: -18vmax;
+  width: 85vmax;
+  height: 70vmax;
+  background: radial-gradient(closest-side, rgb(74 108 247 / 0.34), rgb(74 108 247 / 0.1) 55%, transparent);
+  animation: aurora-drift-1 46s ease-in-out infinite alternate;
+}
+
+.aurora-blob-2 {
+  top: 18vh;
+  right: -30vmax;
+  width: 75vmax;
+  height: 75vmax;
+  background: radial-gradient(closest-side, rgb(116 82 222 / 0.24), rgb(116 82 222 / 0.07) 55%, transparent);
+  animation: aurora-drift-2 58s ease-in-out infinite alternate;
+}
+
+.aurora-blob-3 {
+  bottom: -35vmax;
+  left: 10vw;
+  width: 90vmax;
+  height: 65vmax;
+  background: radial-gradient(closest-side, rgb(157 180 255 / 0.17), rgb(47 79 214 / 0.08) 55%, transparent);
+  animation: aurora-drift-3 52s ease-in-out infinite alternate;
+}
+
+.aurora-blob-4 {
+  top: 45vh;
+  left: -25vmax;
+  width: 55vmax;
+  height: 55vmax;
+  background: radial-gradient(closest-side, rgb(200 212 255 / 0.1), transparent);
+  animation: aurora-drift-2 64s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes aurora-drift-1 {
+  to {
+    transform: translate3d(18vw, 10vh, 0) scale(1.12) rotate(14deg);
+  }
+}
+
+@keyframes aurora-drift-2 {
+  to {
+    transform: translate3d(-16vw, 14vh, 0) scale(0.9) rotate(-18deg);
+  }
+}
+
+@keyframes aurora-drift-3 {
+  to {
+    transform: translate3d(12vw, -16vh, 0) scale(1.15) rotate(10deg);
+  }
+}
+
+/* Butiran film halus — bikin gradien tidak terlihat "datar digital". */
+.aurora-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -0.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Pinggir layar sedikit lebih gelap agar mata fokus ke tengah. */
+.aurora-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, rgb(2 5 15 / 0.65));
+}
+
+
 /* Di luar @layer agar mengalahkan class utility animasi. */
 @media (prefers-reduced-motion: reduce) {
   .intro-failsafe {
@@ -287,6 +399,10 @@
   .logo-sweep {
     animation: none;
     background-image: none;
+  }
+
+  .aurora-blob {
+    animation: none;
   }
 
   .animate-shimmer,

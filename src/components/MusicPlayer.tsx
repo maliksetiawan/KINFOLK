@@ -413,7 +413,7 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
         animate={open ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 16, scale: 0.97 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
         className={cn(
-          "absolute bottom-full right-0 mb-3 w-[min(380px,calc(100vw-2rem))] origin-bottom-right overflow-hidden rounded-3xl border border-white/15 bg-ink-950/90 p-3 shadow-[0_30px_80px_-20px_rgba(47,79,214,0.6)] backdrop-blur-xl",
+          "liquid-glass liquid-glass-strong absolute bottom-full right-0 mb-3 w-[min(380px,calc(100vw-2rem))] origin-bottom-right overflow-hidden rounded-3xl p-3",
           !open && "pointer-events-none",
         )}
       >
@@ -654,7 +654,7 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.95 }}
             transition={{ duration: 0.3 }}
-            className="mb-2 flex items-center gap-2 rounded-full border border-azure-300/40 bg-ink-950/90 px-4 py-2 text-xs text-silver-100 shadow-[0_10px_30px_-10px_rgba(74,108,247,0.7)] backdrop-blur-xl"
+            className="liquid-glass relative mb-2 flex items-center gap-2 rounded-full px-4 py-2 text-xs text-silver-100 [--glass-border:rgb(157_180_255/0.4)] [--glass-tint:0.6]"
           >
             <VolumeX className="size-3.5 text-azure-300" aria-hidden />
             Klik di mana saja untuk menyalakan musik
@@ -668,8 +668,8 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 1.2, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
         className={cn(
-          "relative flex items-center gap-1 rounded-full border bg-ink-950/80 p-1.5 shadow-[0_10px_40px_-10px_rgba(74,108,247,0.6)] backdrop-blur-xl transition-colors",
-          playing ? "border-azure-300/50" : "border-white/15",
+          "liquid-glass relative flex items-center gap-1 rounded-full p-1.5 [--glass-tint:0.5]",
+          playing && "[--glass-border:rgb(157_180_255/0.5)]",
         )}
       >
         {muted && !reduceMotion ? (
