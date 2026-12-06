@@ -5,6 +5,7 @@ import { LOGO_SRC } from "@/components/Logo";
 import { siteUrl } from "@/config/site";
 import { Analytics } from "@vercel/analytics/next";
 import MusicPlayer from "@/components/MusicPlayer";
+import AuroraBackground from "@/components/motion/AuroraBackground";
 import IntroSplash from "@/components/motion/IntroSplash";
 import MotionProvider from "@/components/MotionProvider";
 import CustomCursor from "@/components/motion/CustomCursor";
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="id" className={`${geistSans.variable} ${cinzel.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <MotionProvider>
+          <AuroraBackground />
           <a
             href="#konten"
             className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:text-ink-950"
@@ -65,7 +67,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             Lewati ke konten
           </a>
           <Navbar />
-          <main id="konten" className="flex-1">
+          {/* overflow-x-clip: hiasan glow yang melewati tepi layar tidak membuat halaman melebar di HP. */}
+          <main id="konten" className="flex-1 overflow-x-clip">
             {children}
           </main>
           <Footer />

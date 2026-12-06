@@ -98,7 +98,7 @@ export default function ActivityGallery({ activities, years }: ActivityGalleryPr
                 "relative shrink-0 rounded-full px-4 py-2 text-sm transition-colors",
                 active
                   ? "text-ink-950"
-                  : "border border-white/10 text-silver-400 hover:border-white/25 hover:text-white",
+                  : "liquid-glass text-silver-300 hover:text-white hover:[--glass-border:rgb(255_255_255/0.3)]",
               )}
             >
               {active ? (

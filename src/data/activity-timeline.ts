@@ -19,7 +19,15 @@ export interface TimelineActivity {
   location?: string;
   /** Nama folder di kegiatan/<tahun>/ — awali dengan "BB-HH " agar urut. */
   folder: string;
+  /** Opsional: nama file foto yang dijadikan sampul kartu (mis. "foto-03.jpg"). */
+  cover?: string;
 }
+
+/**
+ * Folder di Supabase yang TIDAK ditampilkan (mis. folder lama/dobel yang belum
+ * sempat dihapus dari dashboard). Format: "<tahun>/<folder>".
+ */
+export const hiddenActivityFolders: string[] = ["2024/03-23 Joyful Feast & Bukber 2"];
 
 export const activityTimeline: TimelineActivity[] = [
   // ------------------------------------------------------------------ 2023
@@ -117,5 +125,122 @@ export const activityTimeline: TimelineActivity[] = [
     title: "Tiba-Tiba Cepurnya Scarlett × Bopakaca",
     description: "Modal receh, nyali harus gede! Ceban Tempur by Scarlett's House!",
     folder: "12-23 Scarlett x Bopakaca",
+  },
+  {
+    date: "2023-12-31",
+    title: "Tahun Baru Scarlett di Bandung",
+    description: "2023 ➡️ 2024: Starting the year on the sweetest note at Scarlett's House Bandung! 🤍✨",
+    location: "Bandung",
+    folder: "12-31 Tahun Baru Bandung",
+  },
+  // ------------------------------------------------------------------ 2024
+  {
+    date: "2024-01-06",
+    title: "Ngopi Pertama di 2024",
+    description: "Another city, another chapter.\n\nFirst coffee @depok, bringing together three open tests and memories that deserve their own camera roll.",
+    location: "Depok",
+    folder: "01-06 Ngopi Pertama 2024",
+  },
+  {
+    date: "2024-01-27",
+    title: "Ngopi OT",
+    description: "Another ngopi OT bos bos, OT apa jualan parfum?",
+    folder: "01-27 Ngopi OT",
+  },
+  {
+    date: "2024-02-10",
+    title: "Study Tour Scarlett",
+    description: "Studytour? More than that!",
+    folder: "02-10 Study Tour",
+  },
+  {
+    date: "2024-03-10",
+    title: "Grand Opening Café Fathur",
+    description: "Grand Opening Fathur's Café, congratulations!",
+    folder: "03-10 Grand Opening Cafe Fathur",
+  },
+  {
+    date: "2024-03-12",
+    title: "Scarlett Trial SOTR",
+    description: "Trial SOTR, ini sengaja kan? 😤😤",
+    folder: "03-12 Trial SOTR",
+  },
+  {
+    date: "2024-03-23",
+    title: "Scarlett's Joyful Feast",
+    description: "Scarlett Joyful Feast! Scarlett House never does things halfway. 🤫🤫",
+    folder: "03-23 Joyful Feast",
+  },
+  {
+    date: "2024-03-23",
+    title: "Bukber Kedua Scarlett",
+    description: "Scarlett's 2nd Bukber — masih di hari yang sama dengan Joyful Feast! 🤫🤫",
+    folder: "03-23 Bukber 2",
+  },
+  {
+    date: "2024-04-20",
+    title: "Tepok Bulu Vol. 1",
+    description: "Pok pok pok, Tepok Bulu Vol.01 — a night well spent with the Scarlett House crew. 🏃🏾‍♀️🏃🏾‍➡️",
+    folder: "04-20 Tepok Bulu 1",
+  },
+  {
+    date: "2024-06-22",
+    title: "OT Tasya di Nako Monas",
+    description: "Mari kita sambut biduan kita, welcome to Scarlett House Tasya~\n\nps: kalau mau VT bisa japri. 🧑🏿‍🩰",
+    location: "Nako, Monas",
+    folder: "06-22 OT Tasya Nako Monas",
+  },
+  {
+    date: "2024-07-14",
+    title: "Ngopi di Menanti Senja",
+    description: "Welcome to Scarlett House Kris~\n\nps: ini OT ya, bukan bullying. 💆🏿‍♂️",
+    location: "Menanti Senja",
+    folder: "07-14 Ngopi Menanti Senja",
+  },
+  {
+    date: "2024-08-03",
+    title: "Gathering Pertama · Puncak",
+    description: "FIRST GATH OMGGGGGGG, not just a gathering, it's a whole fashion statement. 💅\n\nFirst Bogor gathering, where everyone came dressed to impress. Classy, pretty, and effortlessly Scarlett. 💁🏻‍♀️💁🏻",
+    location: "Puncak, Bogor",
+    folder: "08-03 Gath Puncak",
+  },
+  {
+    date: "2024-08-31",
+    title: "Tiba-Tiba Futsal",
+    description: "Out of nowhere, onto the field.\n\nScarlett House vs. Twenty Three, an unexpected match worth remembering. ⚽",
+    folder: "08-31 Tiba Tiba Futsal",
+  },
+  {
+    date: "2024-09-07",
+    title: "Jipoer SH Bogor",
+    description: "JIPOERRRRRRRRRRRRR, Bogor lagi Bogor lagi! Congrats to the winners 🙇🏻‍♀️🙇🏻",
+    location: "Bogor",
+    folder: "09-07 Jipoer SH Bogor",
+  },
+  {
+    date: "2024-10-05",
+    title: "Tepok Bulu Vol. 2",
+    description: "Tepok Bulu Vol.02, kan kan ada yang ke-2 🧚🏻‍♀️",
+    folder: "10-05 Tepok Bulu 2",
+  },
+  {
+    date: "2024-10-26",
+    title: "Aqua Games Bogor",
+    description: "A little competition never hurt anybody… right? 🧜🏿‍♀️🧜🏿‍♂️\n\nAqua Games Bogor, bringing out the competitive side of Scarlett House, one game at a time.",
+    location: "Bogor",
+    folder: "10-26 Aqua Games Bogor",
+  },
+  {
+    date: "2024-12-21",
+    title: "Duelin Ajah 2vs2",
+    description: "Et et et, time to duel! 🤺\nIt's not personal, it's just 2v2. 😭\n\nA little friendly fire, a lot of competitive energy. Scarlett House came to play!",
+    folder: "12-21 Duelin Ajah 2vs2",
+  },
+  {
+    date: "2024-12-31",
+    title: "Tahun Baruan di Rumah Epi",
+    description: "A little midnight magic with our favorite people. ✨\n\nScarlett House, Epi's house, and the memories that came with welcoming 2025 together.",
+    folder: "12-31 Tahun Baru Rumah Epi",
+    cover: "tahun-baru-rumah-epi-03.jpg",
   },
 ];
