@@ -188,7 +188,7 @@ function AuthScreen({ config }: { config: AccountConfig }) {
     <div className="relative grid min-h-[100svh] place-items-center overflow-hidden bg-[radial-gradient(ellipse_90%_70%_at_50%_30%,#1d2433,#07080c)] px-4 pb-10 pt-24 text-white">
       <div className="w-full max-w-sm rounded-[1.6rem] border border-white/12 bg-ink-950/55 p-6 shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:p-7">
         <div className="flex flex-col items-center text-center">
-          <Image src="/images/kinfolk-logo.jpeg" alt="KINFOLK" width={64} height={64} className="size-16 rounded-full" />
+          <Image src="/images/kinfolk-logo.jpeg" alt="KINFOLK" width={64} height={64} priority className="size-16 rounded-full" />
           <p className="mt-3 text-[10px] uppercase tracking-[0.4em] text-silver-500">KINFOLK · Karakter</p>
           <h2 className="mt-2 text-xl font-medium">
             {mode === "login" ? "Masuk ke akun game" : mode === "register" ? "Buat akun game" : "Cek email kamu"}

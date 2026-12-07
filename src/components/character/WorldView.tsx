@@ -2,9 +2,28 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2, Settings2 } from "lucide-react";
 import { decodeConfig, defaultConfig, encodeConfig, labelOf, type CharacterConfig } from "@/lib/character/config";
-import type { World } from "@/lib/character/world";
+import type { Quality, World } from "@/lib/character/world";
+import { cn } from "@/lib/format";
+
+type GraphicsSetting = "auto" | Quality;
+const GRAPHICS_KEY = "kinfolk-grafis";
+const graphicsOptions: { id: GraphicsSetting; label: string; hint: string }[] = [
+  { id: "auto", label: "Otomatis", hint: "Disesuaikan dengan perangkat" },
+  { id: "low", label: "Rendah", hint: "HP/PC lama — paling ringan" },
+  { id: "medium", label: "Sedang", hint: "Seimbang" },
+  { id: "high", label: "Tinggi", hint: "Rumput penuh & bayangan tajam" },
+];
+
+/** "Otomatis": layar sentuh/kecil atau perangkat lemah → Sedang, selain itu Tinggi. */
+function autoQuality(): Quality {
+  const small = window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
+  const cores = navigator.hardwareConcurrency || 8;
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+  if ((small && (cores <= 4 || memory <= 3)) || memory <= 2) return "low";
+  return small || cores <= 4 || memory <= 4 ? "medium" : "high";
+}
 
 /** Layar penuh: dunia 3D + petunjuk kontrol + joystick sentuh. */
 export default function WorldView() {
@@ -18,22 +37,40 @@ export default function WorldView() {
   const stick = useRef<{ id: number; x: number; y: number } | null>(null);
   const lookTouch = useRef<{ id: number; x: number; y: number } | null>(null);
   const [knob, setKnob] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const [graphics, setGraphics] = useState<GraphicsSetting | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [slowHint, setSlowHint] = useState(false);
 
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get("c");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- konfigurasi dibaca dari URL sekali saat dibuka
     setConfig((code && decodeConfig(code)) || defaultConfig);
     setTouch(window.matchMedia("(pointer: coarse)").matches);
+    const saved = localStorage.getItem(GRAPHICS_KEY) as GraphicsSetting | null;
+    setGraphics(saved && graphicsOptions.some((o) => o.id === saved) ? saved : "auto");
   }, []);
+
+  const quality: Quality | null = graphics === null ? null : graphics === "auto" ? autoQuality() : graphics;
+
+  const chooseGraphics = (g: GraphicsSetting) => {
+    localStorage.setItem(GRAPHICS_KEY, g);
+    // Hanya muat ulang dunia bila kualitas yang dipakai benar-benar berubah.
+    if ((g === "auto" ? autoQuality() : g) !== quality) setProgress(0);
+    setGraphics(g);
+    setMenuOpen(false);
+    setSlowHint(false);
+  };
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !config) return;
+    if (!canvas || !config || !quality) return;
     let disposed = false;
     import("@/lib/character/world").then(({ createWorld }) => {
       if (disposed) return;
       worldRef.current = createWorld(canvas, config, {
-        lite: window.matchMedia("(max-width: 767px), (pointer: coarse)").matches,
+        quality,
+        // Masih berat di kualitas ini → tawarkan turun (kecuali sudah paling rendah).
+        onSlow: quality === "low" ? undefined : () => setSlowHint(true),
         onLoading: setProgress,
         onError: () => setError(true),
         onLock: setLocked,
@@ -44,7 +81,7 @@ export default function WorldView() {
       worldRef.current?.dispose();
       worldRef.current = null;
     };
-  }, [config]);
+  }, [config, quality]);
 
   const onTouchStart = (e: React.TouchEvent) => {
     for (const t of Array.from(e.changedTouches)) {
@@ -85,6 +122,8 @@ export default function WorldView() {
   return (
     <div className="fixed inset-0 z-[70] bg-[#cfe4f6] text-white select-none">
       <canvas
+        // Kanvas baru tiap ganti kualitas: konteks WebGL (mis. anti-aliasing) ikut dibuat ulang.
+        key={quality ?? "init"}
         ref={canvasRef}
         className="absolute inset-0 h-full w-full touch-none outline-none"
         onTouchStart={onTouchStart}
@@ -101,12 +140,62 @@ export default function WorldView() {
         >
           <ArrowLeft className="size-3.5" aria-hidden /> Studio
         </Link>
-        {config && (
-          <div className="rounded-full bg-black/35 px-4 py-2 text-right text-xs backdrop-blur-md">
-            <span className="font-semibold">{config.name.trim() || labelOf("character", config.character)}</span>
-            {config.name.trim() && <span className="text-white/70"> · {labelOf("character", config.character)}</span>}
+        <div className="flex flex-col items-end gap-2">
+          <div className="flex items-center gap-2">
+            {config && (
+              <div className="rounded-full bg-black/35 px-4 py-2 text-right text-xs backdrop-blur-md">
+                <span className="font-semibold">{config.name.trim() || labelOf("character", config.character)}</span>
+                {config.name.trim() && <span className="text-white/70"> · {labelOf("character", config.character)}</span>}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                document.exitPointerLock?.();
+                setMenuOpen((v) => !v);
+              }}
+              aria-expanded={menuOpen}
+              aria-label="Pengaturan grafis"
+              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-black/35 px-3 py-2 text-xs backdrop-blur-md transition hover:bg-black/50"
+            >
+              <Settings2 className="size-3.5" aria-hidden />
+              <span className="hidden sm:inline">Grafis</span>
+            </button>
           </div>
-        )}
+
+          {menuOpen && graphics && (
+            <div role="menu" className="pointer-events-auto w-60 rounded-2xl bg-black/60 p-1.5 text-xs backdrop-blur-md">
+              {graphicsOptions.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={graphics === o.id}
+                  onClick={() => chooseGraphics(o.id)}
+                  className={cn("block w-full rounded-xl px-3 py-2 text-left transition", graphics === o.id ? "bg-white text-black" : "hover:bg-white/10")}
+                >
+                  <span className="font-semibold">{o.label}</span>
+                  {o.id === "auto" && quality && graphics === "auto" && (
+                    <span className="opacity-60"> · {graphicsOptions.find((x) => x.id === quality)?.label}</span>
+                  )}
+                  <span className={cn("block text-[10px]", graphics === o.id ? "text-black/60" : "text-white/60")}>{o.hint}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {slowHint && !menuOpen && (
+            <div className="pointer-events-auto flex max-w-72 items-center gap-2 rounded-2xl bg-black/60 py-2 pl-3.5 pr-2 text-xs backdrop-blur-md">
+              <span>Terasa patah-patah? Coba grafis lebih ringan.</span>
+              <button type="button" onClick={() => chooseGraphics(quality === "high" ? "medium" : "low")} className="shrink-0 rounded-full bg-white px-3 py-1 font-semibold text-black">
+                Turunkan
+              </button>
+              <button type="button" onClick={() => setSlowHint(false)} aria-label="Tutup" className="shrink-0 px-1 text-white/60 hover:text-white">
+                ✕
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {!touch && (
