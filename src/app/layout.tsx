@@ -6,7 +6,6 @@ import { siteUrl } from "@/config/site";
 import { Analytics } from "@vercel/analytics/next";
 import MusicPlayer from "@/components/MusicPlayer";
 import AuroraBackground from "@/components/motion/AuroraBackground";
-import IntroSplash from "@/components/motion/IntroSplash";
 import MotionProvider from "@/components/MotionProvider";
 import CustomCursor from "@/components/motion/CustomCursor";
 import Navbar from "@/components/Navbar";
@@ -74,7 +73,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Footer />
           <MusicPlayer playlist={soundtrack} tracks={soundtrackTracks} />
           <CustomCursor />
-          <IntroSplash />
           <Analytics />
         </MotionProvider>
       </body>

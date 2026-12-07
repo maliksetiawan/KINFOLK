@@ -21,6 +21,7 @@ import BirthdayCorner from "@/components/home/BirthdayCorner";
 import HeroSparkles from "@/components/home/HeroSparkles";
 import KinOfTheDay from "@/components/home/KinOfTheDay";
 import HeroParallax from "@/components/motion/HeroParallax";
+import IntroSplash from "@/components/motion/IntroSplash";
 import TiltCard from "@/components/motion/TiltCard";
 import GroupPosters from "@/components/home/GroupPosters";
 import MemberMarquee from "@/components/home/MemberMarquee";
@@ -52,6 +53,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <IntroSplash />
       {/* ============================================================ Hero */}
       <section className="relative flex min-h-[100svh] items-center overflow-hidden px-4 pb-24 pt-24 sm:px-6">
         {/* Nebula biru di belakang hero */}
