@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Gamepad2, Menu, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -20,7 +20,17 @@ function isActivePath(pathname: string, href: string): boolean {
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Studio karakter tidak diambil saat menu sekadar terlihat (biar web tetap enteng),
+  // tapi mulai disiapkan begitu ada niat klik: kursor mendekat / jari menyentuh / fokus.
+  // Mesin 3D-nya tetap baru dimuat setelah halaman terbuka.
+  const lazyPrefetch = (href: string) => {
+    if (href !== "/karakter") return {};
+    const warm = () => router.prefetch(href);
+    return { prefetch: false, onMouseEnter: warm, onTouchStart: warm, onFocus: warm } as const;
+  };
   const scrolled = useSyncExternalStore(
     subscribeToScroll,
     () => window.scrollY > 12,
@@ -74,8 +84,7 @@ export default function Navbar() {
               <li key={item.href}>
                 <Link
                   href={item.href}
-                  // Studio karakter (3D) berat — jangan diambil di belakang layar, baru saat menunya diklik.
-                  prefetch={item.href === "/karakter" ? false : undefined}
+                  {...lazyPrefetch(item.href)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "relative inline-flex items-center rounded-full px-3.5 py-2 text-sm tracking-wide transition-colors",
@@ -163,7 +172,7 @@ export default function Navbar() {
                   >
                     <Link
                       href={item.href}
-                      prefetch={item.href === "/karakter" ? false : undefined}
+                      {...lazyPrefetch(item.href)}
                       onNavigate={closeMenu}
                       aria-current={active ? "page" : undefined}
                       className={cn(

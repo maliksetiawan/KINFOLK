@@ -40,9 +40,13 @@ export interface WorldOptions {
   onLoading?: (progress: number | null) => void;
   onError?: () => void;
   onLock?: (locked: boolean) => void;
-  /** Ponsel / layar kecil: rumput lebih jarang, bayangan lebih kecil. */
-  lite?: boolean;
+  /** Kualitas grafis: low = perangkat lama, medium = ponsel, high = PC/HP kuat. */
+  quality?: Quality;
+  /** Dipanggil sekali bila perangkat tetap berat walau resolusi sudah diturunkan maksimal. */
+  onSlow?: () => void;
 }
+
+export type Quality = "low" | "medium" | "high";
 
 const ASSETS = "/characters/world";
 
@@ -648,13 +652,19 @@ function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D)
 
 // ------------------------------------------------------------------ Dunia
 export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, options: WorldOptions = {}): World {
-  const lite = !!options.lite;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? 1.25 : 1.5));
+  const quality = options.quality ?? "high";
+  const lite = quality !== "high";
+  const low = quality === "low";
+  /** Jumlah objek per kualitas: [low, medium, high]. */
+  const byQ = (l: number, m: number, h: number) => (low ? l : lite ? m : h);
+  const maxRatio = Math.min(window.devicePixelRatio || 1, byQ(0.8, 1.25, 1.5));
+  const minRatio = byQ(0.5, 0.6, 0.6);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, powerPreference: low ? "default" : "high-performance" });
+  renderer.setPixelRatio(maxRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.82;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !low;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
@@ -694,7 +704,7 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
   const rand = rng(20261207);
   const free = (x: number, z: number, gap: number) => obstacles.every((o) => (o.x - x) ** 2 + (o.z - z) ** 2 > (o.r + gap) ** 2);
   const trees: Placed[] = [];
-  for (let tries = 0; tries < 8000 && trees.length < (lite ? 120 : 190); tries++) {
+  for (let tries = 0; tries < 8000 && trees.length < byQ(80, 120, 190); tries++) {
     const x = (rand() - 0.5) * 2 * 125;
     const z = (rand() - 0.5) * 2 * 125;
     const r = Math.hypot(x, z);
@@ -732,15 +742,15 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
       if (opts.r > 0) obstacles.push({ x, z, r: opts.r * s });
     }
   };
-  scatter("boulder_01", lite ? 14 : 22, { s: [0.8, 2.2], r: 0.75, gap: 1 });
-  scatter("rock_moss_set_01", lite ? 6 : 10, { s: [0.7, 1.4], r: 1.2, gap: 1 });
+  scatter("boulder_01", byQ(10, 14, 22), { s: [0.8, 2.2], r: 0.75, gap: 1 });
+  scatter("rock_moss_set_01", byQ(4, 6, 10), { s: [0.7, 1.4], r: 1.2, gap: 1 });
   scatter("rock_07", 40, { s: [3, 9], r: 0.11 });
   scatter("rock_09", 30, { s: [8, 20], r: 0.05 });
   scatter("tree_stump_01", 9, { s: [0.8, 1.2], r: 0.55, nearTree: true });
   scatter("dead_tree_trunk", 7, { s: [0.9, 1.3], r: 0, nearTree: true });
-  scatter("shrub_02", lite ? 30 : 55, { s: [0.6, 1.1], r: 0.7, nearTree: true });
-  scatter("shrub_04", lite ? 30 : 55, { s: [2, 3.5], r: 0, nearTree: true });
-  scatter("fern_02", lite ? 60 : 120, { s: [0.9, 1.6], r: 0, nearTree: true });
+  scatter("shrub_02", byQ(16, 30, 55), { s: [0.6, 1.1], r: 0.7, nearTree: true });
+  scatter("shrub_04", byQ(16, 30, 55), { s: [2, 3.5], r: 0, nearTree: true });
+  scatter("fern_02", byQ(30, 60, 120), { s: [0.9, 1.6], r: 0, nearTree: true });
 
   // ---- Data shader: tinggi, rumput, teduh, bunga
   const sunDirPre = new THREE.Vector3(0.5, 0.7, 0.4).normalize();
@@ -816,7 +826,7 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
   })();
   const farMesh = (() => {
     const R = 1400;
-    const seg = lite ? 160 : 240;
+    const seg = byQ(120, 160, 240);
     const g = new THREE.PlaneGeometry(R * 2, R * 2, seg, seg);
     g.rotateX(-Math.PI / 2);
     const pos = g.getAttribute("position");
@@ -839,7 +849,7 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
   })();
 
   // ---- Rumput & bunga (petak yang selalu mengikuti karakter)
-  const grassSize = lite ? 40 : 54;
+  const grassSize = byQ(32, 40, 54);
   const lightU = {
     uSunColor: { value: new THREE.Color(1, 0.95, 0.85).multiplyScalar(1.45) },
     uSunDir: { value: sunDirPre.clone() },
@@ -902,7 +912,7 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
     return g;
   })();
   const groundU = { uGround: { value: new THREE.Texture() } };
-  makeField(blade, lite ? 50000 : 120000, GRASS_FRAG, false, {
+  makeField(blade, byQ(22000, 50000, 120000), GRASS_FRAG, false, {
     uBase: { value: new THREE.Color("#1f3410") },
     uTip: { value: new THREE.Color("#5f8a26") },
     uDry: { value: new THREE.Color("#9c9452") },
@@ -940,11 +950,11 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
     b.rotateY(Math.PI / 2);
     return mergeGeometries([a, b])!;
   })();
-  makeField(flowerGeo, lite ? 2500 : 6000, FLOWER_FRAG, true, { uMap: { value: flowerTex } });
+  makeField(flowerGeo, byQ(1000, 2500, 6000), FLOWER_FRAG, true, { uMap: { value: flowerTex } });
 
   // ---- Cahaya
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
-  sun.castShadow = true;
+  sun.castShadow = !low;
   sun.shadow.mapSize.set(lite ? 1024 : 2048, lite ? 1024 : 2048);
   const sc = sun.shadow.camera;
   sc.left = -30;
@@ -1568,8 +1578,8 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
   };
 
   // Resolusi adaptif: turunkan bila FPS rendah, naikkan lagi bila longgar.
-  const maxRatio = Math.min(window.devicePixelRatio || 1, lite ? 1.25 : 1.5);
   let ratio = maxRatio;
+  let slowStrikes = 0;
   let frames = 0;
   let frameTime = 0;
   const adapt = (dt: number) => {
@@ -1580,7 +1590,12 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
     const fps = frames / frameTime;
     frames = 0;
     frameTime = 0;
-    const next = fps < 45 ? Math.max(0.6, ratio - 0.15) : fps > 58 ? Math.min(maxRatio, ratio + 0.1) : ratio;
+    // Sudah di resolusi terendah tapi masih tersendat → sarankan kualitas lebih rendah (sekali).
+    if (fps < 32 && ratio <= minRatio + 0.01 && slowStrikes >= 0 && ++slowStrikes >= 2) {
+      slowStrikes = -1;
+      options.onSlow?.();
+    }
+    const next = fps < 45 ? Math.max(minRatio, ratio - 0.15) : fps > 58 ? Math.min(maxRatio, ratio + 0.1) : ratio;
     if (Math.abs(next - ratio) > 0.01) {
       ratio = next;
       renderer.setPixelRatio(ratio);

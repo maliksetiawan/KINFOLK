@@ -184,6 +184,36 @@ export default function CharacterStudio({ account }: { account?: StudioAccount }
     if (window.matchMedia("(max-width: 639px)").matches) setPanelOpen(false);
   }, []);
 
+  // Sudah login & tidak membuka link karakter (?c=) → pakai karakter terakhir dari akun.
+  const loadedLatest = useRef(false);
+  useEffect(() => {
+    if (!account || loadedLatest.current) return;
+    loadedLatest.current = true;
+    if (new URLSearchParams(window.location.search).get("c")) return;
+    account
+      .list()
+      .then((items) => {
+        const latest = items[0] && decodeConfig(items[0].code);
+        if (latest) setConfig(latest);
+      })
+      .catch(() => {});
+  }, [account]);
+
+  /** Simpan otomatis ke akun (dipanggil saat masuk dunia): lewati bila sudah ada yang sama / slot penuh. */
+  const autoSave = () => {
+    if (!account) return;
+    const code = encodeConfig(config);
+    const label = config.name.trim() || labelOf("character", config.character);
+    void account
+      .list()
+      .then((items) => {
+        const same = items.find((i) => i.code === code);
+        if (same) return account.save(code, label, same.id); // perbarui waktu → jadi "terakhir"
+        if (items.length < account.max) return account.save(code, label);
+      })
+      .catch(() => {});
+  };
+
   // Muat mesin 3D (three.js) hanya di halaman ini.
   useEffect(() => {
     let disposed = false;
@@ -465,6 +495,7 @@ export default function CharacterStudio({ account }: { account?: StudioAccount }
         </button>
         <Link
           href={`/karakter/dunia?c=${encodeConfig(config)}`}
+          onClick={autoSave}
           className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-medium text-ink-950 transition hover:bg-silver-100 sm:text-sm"
         >
           <Mountain className="size-3.5 sm:size-4" aria-hidden /> Masuk dunia
