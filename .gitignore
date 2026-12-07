@@ -44,3 +44,6 @@ next-env.d.ts
 # Foto kegiatan mentah & bahan video: disimpan di Supabase/lokal, jangan ikut ke repo/website
 /public/fotokegiatan/
 /public/lagu/
+
+# Model 3D karakter (besar; belum dikompres) — jangan di-commit dulu
+/public/characters/

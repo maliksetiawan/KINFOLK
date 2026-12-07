@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ExternalLink, ListMusic, Loader2, Pause, Play, Search, Shuffle, SkipForward, VolumeX, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { searchYouTube, type YouTubeResult } from "@/app/actions/youtube";
 import type { SoundtrackPlaylist, SoundtrackTrack } from "@/data/kinfolk-data";
@@ -15,6 +16,8 @@ const API_SRC = "https://www.youtube.com/iframe_api";
 /** "off" = pengunjung pernah menjeda → jangan putar otomatis lagi. */
 const STORAGE_KEY = "kinfolk-music";
 const VOLUME = 60;
+/** Halaman game (dunia 3D): musik web dimatikan di sini supaya tidak bertabrakan dengan game. */
+const isGamePath = (path: string | null) => !!path?.startsWith("/karakter/dunia");
 /** Jeda sebelum pemutar dimuat otomatis, agar tampilan awal halaman tidak melambat. */
 const AUTOSTART_DELAY_MS = 1500;
 /** Waktu tunggu sebelum menganggap autoplay bersuara diblokir browser. */
@@ -138,6 +141,10 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
   const [muted, setMuted] = useState(false);
   const [query, setQuery] = useState("");
   const reduceMotion = useReducedMotion();
+  const pathname = usePathname();
+  const inGame = isGamePath(pathname);
+  /** Musik sedang diputar saat masuk game → lanjutkan lagi saat keluar. */
+  const resumeAfterGameRef = useRef(false);
 
   const currentTrack = queue[current];
 
@@ -312,7 +319,9 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
   // nyalakan suara pada interaksi pertama bila browser memaksa mode senyap.
   useEffect(() => {
     if (localStorage.getItem(STORAGE_KEY) === "off") return;
-    const timer = window.setTimeout(() => void ensurePlayer(true), AUTOSTART_DELAY_MS);
+    const timer = window.setTimeout(() => {
+      if (!isGamePath(window.location.pathname)) void ensurePlayer(true);
+    }, AUTOSTART_DELAY_MS);
     const options = { capture: true } as const;
     const stopListening = () => {
       window.removeEventListener("pointerdown", onInteract, options);
@@ -323,6 +332,7 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
     // yang sudah dijeda pengunjung.
     function onInteract() {
       if (localStorage.getItem(STORAGE_KEY) === "off") return stopListening();
+      if (isGamePath(window.location.pathname)) return;
       if (mutedRef.current) {
         unmute();
         return stopListening();
@@ -339,6 +349,22 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
     // Hanya dipasang sekali saat halaman dibuka.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Masuk game → jeda musik (tanpa dianggap "dijeda pengunjung"); keluar → lanjutkan bila tadi sedang diputar.
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || !readyRef.current) return;
+    if (inGame) {
+      if (player.getPlayerState() === STATE.PLAYING) {
+        resumeAfterGameRef.current = true;
+        internalPauseRef.current = true;
+        player.pauseVideo();
+      }
+    } else if (resumeAfterGameRef.current) {
+      resumeAfterGameRef.current = false;
+      player.playVideo();
+    }
+  }, [inGame]);
 
   // Dibuka dari tombol lain (lihat OPEN_MUSIC_EVENT) — buka panel sekaligus putar.
   useEffect(() => {

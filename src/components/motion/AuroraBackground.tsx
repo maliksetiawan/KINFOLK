@@ -1,12 +1,13 @@
 "use client";
 
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import BgDotSpotlight from "./bg/BgDotSpotlight";
 
 /**
  * Latar seluruh website: navy gelap dengan cahaya "aurora" biru–ungu yang
- * bergeser sangat pelan, butiran film halus, dan vignette. Saat halaman di-scroll
- * cahayanya ikut bergeser sedikit (parallax), jadi kaca navbar & tombol
- * memantulkan warna yang berubah-ubah. Diam bila pengguna memilih "reduce motion".
+ * bergeser sangat pelan, pola titik yang menyala di sekitar kursor/jari,
+ * butiran film halus, dan vignette. Saat halaman di-scroll cahaya aurora ikut
+ * bergeser sedikit (parallax). Diam bila pengguna memilih "reduce motion".
  */
 export default function AuroraBackground() {
   const reduceMotion = useReducedMotion();
@@ -22,6 +23,7 @@ export default function AuroraBackground() {
         <div className="aurora-blob aurora-blob-3" />
         <div className="aurora-blob aurora-blob-4" />
       </motion.div>
+      <BgDotSpotlight />
       <div className="aurora-grain" />
       <div className="aurora-vignette" />
     </div>

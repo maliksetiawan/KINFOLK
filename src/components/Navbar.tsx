@@ -74,6 +74,8 @@ export default function Navbar() {
               <li key={item.href}>
                 <Link
                   href={item.href}
+                  // Studio karakter (3D) berat — jangan diambil di belakang layar, baru saat menunya diklik.
+                  prefetch={item.href === "/karakter" ? false : undefined}
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "relative inline-flex items-center rounded-full px-3.5 py-2 text-sm tracking-wide transition-colors",
@@ -161,6 +163,7 @@ export default function Navbar() {
                   >
                     <Link
                       href={item.href}
+                      prefetch={item.href === "/karakter" ? false : undefined}
                       onNavigate={closeMenu}
                       aria-current={active ? "page" : undefined}
                       className={cn(

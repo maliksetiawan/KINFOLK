@@ -53,10 +53,10 @@ function runIntro(): void {
   };
   window.__kfIntro = state;
 
-  // Huruf mulai muncul lewat CSS; kata terbang 1,7 dtk setelahnya.
+  // Huruf mulai muncul lewat CSS; kata terbang 0,65 dtk setelahnya.
   const letter = word.getAnimations({ subtree: true })[0];
   const startedAt = letter && typeof letter.startTime === "number" ? letter.startTime : performance.now();
-  const wait = Math.max(0, startedAt + 1700 - performance.now());
+  const wait = Math.max(0, startedAt + 650 - performance.now());
 
   const fly = () => {
     if (state.cancelled) return;
@@ -79,10 +79,10 @@ function runIntro(): void {
     anims.push(
       word.animate(
         [{ transform: "translate3d(0, 0, 0) scale(1)" }, { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})` }],
-        opts(0, 1100, glide),
+        opts(0, 650, glide),
       ),
-      word.animate([{ opacity: 1 }, { opacity: 0 }], opts(780, 700, sine)),
-      bg.animate([{ opacity: 1 }, { opacity: 0 }], opts(150, 1150, sine)),
+      word.animate([{ opacity: 1 }, { opacity: 0 }], opts(330, 380, sine)),
+      bg.animate([{ opacity: 1 }, { opacity: 0 }], opts(0, 500, sine)),
     );
     void Promise.all(anims.map((a) => a.finished))
       .then(() => {
@@ -94,9 +94,9 @@ function runIntro(): void {
       .catch(() => {});
   };
 
-  // Tunggu font Cinzel (maks. 1,2 dtk) agar ukuran kata terukur benar.
+  // Tunggu font Cinzel (maks. 0,5 dtk) agar ukuran kata terukur benar.
   void Promise.all([
-    Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]),
+    Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 500))]),
     new Promise((r) => setTimeout(r, wait)),
   ]).then(fly);
 }
@@ -114,7 +114,7 @@ function motionAllowed(): boolean {
 
 /**
  * Intro Beranda — dipasang langsung di halaman Beranda (bukan di layout), jadi selalu
- * ikut di HTML Beranda dan diputar setiap kali pengunjung masuk ke Beranda.
+ * ikut di HTML Beranda. Diputar setiap kali masuk Beranda, total ±1,3 dtk.
  *
  * Tahap 1 (CSS murni, langsung jalan begitu layar pertama tampil): huruf K-I-N-F-O-L-K
  * muncul satu per satu dengan cahaya biru. Tahap 2: `runIntro` (lihat di atas).
@@ -173,7 +173,7 @@ export default function IntroSplash() {
               key={i}
               aria-hidden
               className="intro-letter inline-block text-chrome"
-              style={{ animationDelay: `${200 + i * 75}ms`, ["--tilt" as string]: `${i % 2 ? 6 : -6}deg` }}
+              style={{ animationDelay: `${30 + i * 35}ms`, ["--tilt" as string]: `${i % 2 ? 6 : -6}deg` }}
             >
               {letter}
             </span>
