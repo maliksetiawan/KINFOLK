@@ -7,6 +7,8 @@
  */
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+// Model dikompres dengan meshopt (gltf-transform) supaya jauh lebih kecil.
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { modelOf, type CharacterConfig } from "./config";
@@ -283,7 +285,7 @@ function aimBone(root: THREE.Object3D, bone: THREE.Bone | undefined, child: THRE
   bone.quaternion.copy(parentWorld.invert().multiply(nextWorld));
 }
 
-const loader = new GLTFLoader();
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const gltfCache = new Map<string, Promise<THREE.Group>>();
 
 export function loadModel(url: string, onProgress: (p: number) => void): Promise<THREE.Group> {

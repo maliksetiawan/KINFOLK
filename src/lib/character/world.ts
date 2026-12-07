@@ -6,6 +6,8 @@
  */
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+// Model dikompres dengan meshopt (gltf-transform) supaya jauh lebih kecil.
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { modelOf, type CharacterConfig } from "./config";
@@ -376,7 +378,7 @@ async function loadAssets(onProgress: (p: number) => void): Promise<Assets> {
     return t;
   };
   const pair = async (id: string) => ({ map: await tex(`${ASSETS}/tex/${id}_diff.jpg`, true), normal: await tex(`${ASSETS}/tex/${id}_nor.jpg`, false) });
-  const gltfLoader = new GLTFLoader(manager);
+  const gltfLoader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
   const [sky, grass, dirt, rock, bark, leafCard, ...props] = await Promise.all([
     new HDRLoader(manager).loadAsync(`${ASSETS}/sky.hdr`),
     pair("forrest_ground_01"),
