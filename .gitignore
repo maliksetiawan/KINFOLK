@@ -45,5 +45,3 @@ next-env.d.ts
 /public/fotokegiatan/
 /public/lagu/
 
-# Model 3D karakter (besar; belum dikompres) — jangan di-commit dulu
-/public/characters/
