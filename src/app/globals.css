@@ -422,31 +422,6 @@
 }
 
 
-/* ------------------------------------------ Latar titik + cahaya kursor */
-/* Dipakai <BgDotSpotlight>: pola titik halus + titik yang menyala di sekitar kursor/jari. */
-.bg-dots,
-.bg-dots-lit {
-  position: absolute;
-  inset: 0;
-  background-size: 22px 22px;
-}
-
-.bg-dots {
-  background-image: radial-gradient(circle at 1px 1px, rgb(157 180 255 / 0.26) 1.1px, transparent 1.6px);
-  mask-image: radial-gradient(ellipse 90% 85% at 50% 40%, #000 30%, rgb(0 0 0 / 0.45));
-}
-
-.bg-dots-lit {
-  background-image: radial-gradient(circle at 1px 1px, rgb(214 224 255) 1.3px, transparent 1.9px);
-  mask-image: radial-gradient(circle 300px at var(--mx, 50%) var(--my, 30%), #000, transparent 75%);
-}
-
-.bg-dots-glow {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle 420px at var(--mx, 50%) var(--my, 30%), rgb(74 108 247 / 0.22), transparent 70%);
-}
-
 /* ------------------------------------------------ Animasi masuk hero */
 /* CSS murni (bukan framer-motion) agar hero langsung muncul saat halaman tampil,
    tidak menunggu JavaScript selesai dimuat. Memakai properti `scale`/`translate`
