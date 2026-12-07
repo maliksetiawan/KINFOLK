@@ -143,6 +143,8 @@ export interface StudioAccount {
   list: () => Promise<SavedCharacter[]>;
   save: (code: string, label: string, id?: number) => Promise<unknown>;
   remove: (id: number) => Promise<void>;
+  /** Nama karakter belum dipakai pemain lain? */
+  nameAvailable: (name: string) => Promise<boolean>;
   max: number;
 }
 
@@ -198,6 +200,25 @@ export default function CharacterStudio({ account }: { account?: StudioAccount }
       })
       .catch(() => {});
   }, [account]);
+
+  // Cek nama ke server (pemain lain tidak boleh memakai nama yang sama).
+  const [nameStatus, setNameStatus] = useState<{ name: string; taken: boolean } | null>(null);
+  const trimmedName = config.name.trim();
+  useEffect(() => {
+    if (!account || !trimmedName) return;
+    let cancelled = false;
+    const t = setTimeout(() => {
+      account
+        .nameAvailable(trimmedName)
+        .then((ok) => !cancelled && setNameStatus({ name: trimmedName, taken: !ok }))
+        .catch(() => {});
+    }, 450);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [account, trimmedName]);
+  const nameTaken = !!account && !!trimmedName && nameStatus?.name === trimmedName && nameStatus.taken;
 
   /** Simpan otomatis ke akun (dipanggil saat masuk dunia): lewati bila sudah ada yang sama / slot penuh. */
   const autoSave = () => {
@@ -421,8 +442,21 @@ export default function CharacterStudio({ account }: { account?: StudioAccount }
                       onChange={(e) => update("name", cleanName(e.target.value))}
                       maxLength={NAME_MAX}
                       placeholder="mis. Ash Veil"
-                      className="mt-2 w-full rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-sm text-white placeholder:text-silver-600 focus:border-azure-300/60 focus:outline-none"
+                      aria-invalid={nameTaken}
+                      className={cn(
+                        "mt-2 w-full rounded-xl border bg-white/[0.06] px-4 py-2.5 text-sm text-white placeholder:text-silver-600 focus:outline-none",
+                        nameTaken ? "border-rose-400/60" : "border-white/15 focus:border-azure-300/60",
+                      )}
                     />
+                    <span className="mt-1.5 block text-[11px] text-silver-500">
+                      {nameTaken ? (
+                        <span className="text-rose-300">Nama ini sudah dipakai pemain lain. Coba nama lain.</span>
+                      ) : account && trimmedName && nameStatus?.name === trimmedName ? (
+                        <span className="text-emerald-300">Nama tersedia ✓</span>
+                      ) : (
+                        "Huruf saja, tanpa angka."
+                      )}
+                    </span>
                   </label>
                   <div>
                     <span className="text-[10px] uppercase tracking-[0.3em] text-silver-500">Grup</span>
@@ -495,7 +529,16 @@ export default function CharacterStudio({ account }: { account?: StudioAccount }
         </button>
         <Link
           href={`/karakter/dunia?c=${encodeConfig(config)}`}
-          onClick={autoSave}
+          onClick={(e) => {
+            if (nameTaken) {
+              e.preventDefault();
+              setPanelOpen(true);
+              setTab("profile");
+              return;
+            }
+            autoSave();
+          }}
+          title={nameTaken ? "Nama karakter sudah dipakai pemain lain — ganti dulu" : undefined}
           className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-medium text-ink-950 transition hover:bg-silver-100 sm:text-sm"
         >
           <Mountain className="size-3.5 sm:size-4" aria-hidden /> Masuk dunia

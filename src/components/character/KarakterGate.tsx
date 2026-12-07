@@ -6,6 +6,7 @@ import { CheckCircle2, Eye, EyeOff, Loader2, MailCheck, RotateCw } from "lucide-
 import CharacterStudio, { type StudioAccount } from "@/components/character/CharacterStudio";
 import {
   MAX_SAVED,
+  characterNameAvailable,
   NotConfirmedError,
   USERNAME_RE,
   accountClient,
@@ -58,6 +59,7 @@ export default function KarakterGate({ config }: { config: AccountConfig | null 
             list: () => listSaved(config),
             save: (code, label, id) => saveCharacter(config, code, label, id),
             remove: (id) => deleteSaved(config, id),
+            nameAvailable: (name) => characterNameAvailable(config, name),
             max: MAX_SAVED,
           }
         : null,
