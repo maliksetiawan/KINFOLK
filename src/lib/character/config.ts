@@ -199,7 +199,8 @@ export const defaultConfig: CharacterConfig = {
 export const NAME_MAX = 24;
 
 export function cleanName(name: string): string {
-  return name.replace(/\s+/g, " ").trimStart().slice(0, NAME_MAX);
+  // Nama karakter tanpa angka (juga angka non-Latin).
+  return name.replace(/\p{N}/gu, "").replace(/\s+/g, " ").trimStart().slice(0, NAME_MAX);
 }
 
 function pick<T>(list: readonly T[]): T {

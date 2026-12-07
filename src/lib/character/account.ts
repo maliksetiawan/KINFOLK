@@ -3,6 +3,7 @@
  * (lihat supabase/karakter-akun.sql). Hanya dimuat di halaman /karakter.
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { decodeConfig } from "@/lib/character/config";
 
 export interface AccountConfig {
   url: string;
@@ -46,6 +47,8 @@ export function friendlyError(message: string | undefined): string {
   if (m.includes("rate limit") || m.includes("too many")) return "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.";
   if (m.includes("database error saving new user")) return "ID sudah dipakai orang lain. Coba ID lain.";
   if (m.includes("unable to validate email") || m.includes("invalid email")) return "Format email tidak valid.";
+  if (m.includes("sudah dipakai pemain lain")) return "Nama karakter sudah dipakai pemain lain. Coba nama lain.";
+  if (m.includes("tidak boleh mengandung angka")) return "Nama karakter tidak boleh mengandung angka.";
   if (m.includes("maksimal 12")) return `Maksimal ${MAX_SAVED} karakter per akun. Hapus salah satu dulu.`;
   if (m.includes("sending confirmation") || m.includes("sending email") || m.includes("smtp")) return "Email aktivasi gagal dikirim. Coba lagi beberapa saat lagi atau hubungi admin KINFOLK.";
   if (m.includes("schema cache") || m.includes("does not exist")) return "Server akun belum disiapkan (SQL karakter-akun belum dijalankan di Supabase).";
@@ -129,13 +132,24 @@ export async function listSaved(cfg: AccountConfig): Promise<SavedCharacter[]> {
 
 export async function saveCharacter(cfg: AccountConfig, code: string, label: string, id?: number) {
   const sb = accountClient(cfg).from("saved_characters");
-  const { error } = id
-    ? await sb.update({ code, label, updated_at: new Date().toISOString() }).eq("id", id)
-    : await sb.insert({ code, label });
+  const name = decodeConfig(code)?.name.trim() ?? "";
+  const write = (row: Record<string, string>) =>
+    id ? sb.update({ ...row, updated_at: new Date().toISOString() }).eq("id", id) : sb.insert(row);
+  let { error } = await write({ code, label, name });
+  // Kolom "name" belum ada (SQL karakter-nama-unik belum dijalankan) → simpan tanpa cek nama.
+  if (error && /column.*name|name.*column/i.test(error.message)) ({ error } = await write({ code, label }));
   if (error) throw new Error(friendlyError(error.message));
 }
 
 export async function deleteSaved(cfg: AccountConfig, id: number) {
   const { error } = await accountClient(cfg).from("saved_characters").delete().eq("id", id);
   if (error) throw new Error(friendlyError(error.message));
+}
+
+/** Nama karakter belum dipakai pemain lain? (nama kosong selalu boleh) */
+export async function characterNameAvailable(cfg: AccountConfig, name: string): Promise<boolean> {
+  if (!name.trim()) return true;
+  const { data, error } = await accountClient(cfg).rpc("character_name_available", { p_name: name.trim() });
+  if (error) return true; // fitur cek belum dipasang / jaringan → jangan menghalangi pemain
+  return data !== false;
 }
