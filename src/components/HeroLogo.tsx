@@ -47,13 +47,9 @@ export default function HeroLogo() {
 
       {/* mix-blend-screen di wrapper: transform/opacity animasi membuat stacking
           context baru, jadi blend harus terjadi di level ini. */}
-      <motion.div
-        className="relative mix-blend-screen"
-        initial={{ opacity: 0, scale: 0.94 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-        style={{ x: logoX, y: logoY }}
-      >
+      {/* Animasi masuk lewat CSS (.hero-enter) supaya langsung jalan saat halaman tampil,
+          tanpa menunggu JavaScript siap. */}
+      <motion.div className="hero-enter relative mix-blend-screen" style={{ x: logoX, y: logoY }}>
         <h1 className="sr-only">KINFOLK</h1>
         <Logo variant="hero" priority className="w-full" sizes="(min-width: 768px) 768px, 100vw" />
         <div className="logo-sweep pointer-events-none absolute inset-0" aria-hidden />

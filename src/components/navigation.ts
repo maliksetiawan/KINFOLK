@@ -1,7 +1,7 @@
 import { features } from "@/config/features";
 
 export interface NavItem {
-  href: "/" | "/sejarah" | "/anggota" | "/kegiatan" | "/galeri" | "/buku-tamu";
+  href: "/" | "/sejarah" | "/anggota" | "/kegiatan" | "/galeri" | "/karakter" | "/buku-tamu";
   label: string;
   /** true = halaman masih "Coming Soon" (lihat src/config/features.ts). */
   soon?: boolean;
@@ -14,6 +14,7 @@ export const navItems: NavItem[] = [
   { href: "/kegiatan", label: "Kegiatan", soon: !features.activities },
   // Galeri sedang diturunkan (features.gallery) — tidak tampil di menu.
   ...(features.gallery ? [{ href: "/galeri" as const, label: "Galeri" }] : []),
+  ...(features.characters ? [{ href: "/karakter" as const, label: "Karakter" }] : []),
   { href: "/buku-tamu", label: "Buku Tamu" },
 ];
 

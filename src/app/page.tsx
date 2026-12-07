@@ -66,16 +66,16 @@ export default async function HomePage() {
         <HeroParallax className="relative mx-auto flex w-full max-w-5xl flex-col items-center text-center">
           <HeroLogo />
 
-          <Reveal delay={0.3} className="-mt-2 sm:-mt-6">
+          <div className="hero-rise -mt-2 [animation-delay:0.3s] sm:-mt-6">
             <p className="mx-auto max-w-2xl font-display text-lg leading-relaxed text-silver-200 sm:text-2xl">
               {communityProfile.tagline}
             </p>
             <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-silver-500 sm:text-base">
               {communityProfile.shortDescription}
             </p>
-          </Reveal>
+          </div>
 
-          <Reveal delay={0.45} className="mt-10 flex w-full flex-col items-center justify-center gap-3 sm:flex-row">
+          <div className="hero-rise mt-10 flex w-full flex-col items-center justify-center gap-3 [animation-delay:0.45s] sm:flex-row">
             <Link
               href={features.history ? "/sejarah" : "/anggota"}
               className="group inline-flex w-full items-center justify-center gap-2 rounded-full bg-linear-to-b from-white to-silver-300 px-7 py-3 text-sm font-semibold text-ink-950 shadow-[0_0_30px_rgba(255,255,255,0.15)] transition hover:shadow-[0_0_40px_rgba(255,255,255,0.3)] sm:w-auto"
@@ -99,8 +99,7 @@ export default async function HomePage() {
                 Lihat Kegiatan
               </Link>
             ) : null}
-
-          </Reveal>
+          </div>
         </HeroParallax>
 
         <a

@@ -16,6 +16,8 @@ export interface FeatureFlags {
   communityFacts: boolean;
   /** Halaman Galeri (papan polaroid). `false` = disembunyikan dari menu & /galeri jadi 404. */
   gallery: boolean;
+  /** Menu "Create Your Character" (studio karakter 3D). `false` = disembunyikan & /karakter jadi 404. */
+  characters: boolean;
 }
 
 export const features: FeatureFlags = {
@@ -23,4 +25,5 @@ export const features: FeatureFlags = {
   activities: true,
   communityFacts: false,
   gallery: false,
+  characters: false,
 };

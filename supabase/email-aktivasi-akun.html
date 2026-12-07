@@ -1,0 +1,53 @@
+<!--
+  Template email aktivasi akun game KINFOLK.
+  Pasang di Supabase: Dashboard → Authentication → Emails → Templates → "Confirm signup".
+  Subject:  Aktivasi akun game KINFOLK
+  Lalu tempel seluruh isi file ini ke kolom "Message body" (tab Source) → Save.
+-->
+<!doctype html>
+<html lang="id">
+  <body style="margin:0;padding:0;background:#0b0d12;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0b0d12;padding:40px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#14171f;border:1px solid #262b36;border-radius:20px;overflow:hidden;">
+            <tr>
+              <td align="center" style="padding:36px 32px 8px;">
+                <img src="https://www.kinfolk.my.id/images/kinfolk-logo.jpeg" width="88" height="88" alt="KINFOLK" style="display:block;width:88px;height:88px;line-height:88px;border-radius:50%;border:0;background:#000000;color:#ffffff;font-family:Georgia,'Times New Roman',serif;font-size:15px;font-weight:600;letter-spacing:1px;text-align:center;" />
+                <p style="margin:18px 0 0;font-size:12px;letter-spacing:4px;color:#8a93a6;text-transform:uppercase;">KINFOLK</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:8px 32px 0;color:#e8ebf2;">
+                <h1 style="margin:12px 0 0;font-size:22px;font-weight:600;text-align:center;color:#ffffff;">Aktivasi akun game di website KINFOLK</h1>
+                <p style="margin:20px 0 0;font-size:15px;line-height:1.6;color:#c4cad6;">
+                  Halo <strong style="color:#ffffff;">{{ .Data.username }}</strong>,
+                </p>
+                <p style="margin:12px 0 0;font-size:15px;line-height:1.6;color:#c4cad6;">
+                  Terima kasih sudah mendaftar di menu <strong style="color:#ffffff;">Karakter</strong> KINFOLK. Klik tombol di bawah untuk mengaktifkan akunmu, lalu login untuk mulai membuat karakter.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:28px 32px;">
+                <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#ffffff;color:#0b0d12;text-decoration:none;font-weight:600;font-size:15px;padding:14px 32px;border-radius:999px;">Aktifkan akun</a>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:0 32px 32px;">
+                <p style="margin:0;font-size:12px;line-height:1.6;color:#7d8597;">
+                  Tombol tidak bisa diklik? Salin link ini ke browser:<br />
+                  <a href="{{ .ConfirmationURL }}" style="color:#9fb4ff;word-break:break-all;">{{ .ConfirmationURL }}</a>
+                </p>
+                <p style="margin:16px 0 0;font-size:12px;line-height:1.6;color:#7d8597;">
+                  Bukan kamu yang mendaftar? Abaikan saja email ini — akun tidak akan aktif tanpa link di atas.
+                </p>
+              </td>
+            </tr>
+          </table>
+          <p style="margin:20px 0 0;font-size:11px;color:#5b6273;">© KINFOLK · www.kinfolk.my.id</p>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
