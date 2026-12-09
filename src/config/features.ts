@@ -25,5 +25,5 @@ export const features: FeatureFlags = {
   activities: true,
   communityFacts: false,
   gallery: false,
-  characters: false,
+  characters: true,
 };

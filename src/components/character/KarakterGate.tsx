@@ -3,18 +3,22 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, Eye, EyeOff, Loader2, MailCheck, RotateCw } from "lucide-react";
-import CharacterStudio, { type StudioAccount } from "@/components/character/CharacterStudio";
+import CharacterStudio, { type GameAccount } from "@/components/character/CharacterStudio";
+import CharacterSelect from "@/components/character/CharacterSelect";
+import { gameState } from "@/lib/character/account";
+import { parseGear } from "@/lib/character/gear";
 import {
-  MAX_SAVED,
-  characterNameAvailable,
+  MAX_SLOTS,
   NotConfirmedError,
   USERNAME_RE,
   accountClient,
-  deleteSaved,
+  deleteSlot,
+  gameNameAvailable,
   getUsername,
-  listSaved,
+  listItems,
+  listSlots,
   resendActivation,
-  saveCharacter,
+  saveSlot,
   signIn,
   signOut,
   signUp,
@@ -25,8 +29,9 @@ import { cn } from "@/lib/format";
 type Mode = "login" | "register" | "sent";
 
 /**
- * Gerbang menu Karakter: harus login dulu (akun game KINFOLK) sebelum masuk studio.
- * Alur: Daftar (ID, email, password) → email aktivasi → klik link → kembali ke sini → Login → studio.
+ * Gerbang menu Karakter: harus login dulu (akun game KINFOLK).
+ * Alur: Daftar (ID, email, password) → email aktivasi → klik link → kembali ke sini → Login
+ * → Pilih Karakter (3 slot) → buat/edit karakter → Masuk dunia.
  */
 export default function KarakterGate({ config }: { config: AccountConfig | null }) {
   const [session, setSession] = useState<{ userId: string; username: string } | null | undefined>(config ? undefined : null);
@@ -50,17 +55,19 @@ export default function KarakterGate({ config }: { config: AccountConfig | null 
     };
   }, [config]);
 
-  const account = useMemo<StudioAccount | null>(
+  const account = useMemo<GameAccount | null>(
     () =>
       config && session
         ? {
             username: session.username,
             signOut: () => signOut(config),
-            list: () => listSaved(config),
-            save: (code, label, id) => saveCharacter(config, code, label, id),
-            remove: (id) => deleteSaved(config, id),
-            nameAvailable: (name) => characterNameAvailable(config, name),
-            max: MAX_SAVED,
+            listSlots: () => listSlots(config),
+            saveSlot: (input) => saveSlot(config, input),
+            deleteSlot: (id) => deleteSlot(config, id),
+            nameAvailable: (name, except) => gameNameAvailable(config, name, except),
+            maxSlots: MAX_SLOTS,
+            listItems: () => listItems(config),
+            gearOf: (id) => gameState(config, id).then((st) => parseGear(st.gear)),
           }
         : null,
     [config, session],
@@ -78,7 +85,7 @@ export default function KarakterGate({ config }: { config: AccountConfig | null 
   }
 
   if (!session || !account) return <AuthScreen config={config} />;
-  return <CharacterStudio account={account} />;
+  return <CharacterSelect account={account} />;
 }
 
 const inputClass =

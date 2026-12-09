@@ -1,24 +1,32 @@
 /**
- * Akun game KINFOLK (khusus menu Karakter) — Supabase Auth + tabel profiles & saved_characters
- * (lihat supabase/karakter-akun.sql). Hanya dimuat di halaman /karakter.
+ * Akun game KINFOLK (khusus menu Karakter) — Supabase Auth + tabel profiles & game_characters
+ * (lihat supabase/karakter-akun.sql & supabase/rpg-karakter.sql). Hanya dimuat di halaman /karakter.
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { decodeConfig } from "@/lib/character/config";
 
 export interface AccountConfig {
   url: string;
   key: string;
 }
 
-export interface SavedCharacter {
+/** Karakter RPG di salah satu dari 3 slot akun. */
+export interface GameCharacter {
   id: number;
+  slot: number;
+  name: string;
   code: string;
-  label: string;
   updated_at: string;
+  /** Ada setelah SQL rpg-dunia dijalankan. */
+  level?: number;
+  exp?: number;
+  /** Alokasi Attribute Points (ada setelah SQL rpg-dunia terbaru dijalankan). */
+  stat_alloc?: Record<string, number> | null;
+  /** Skill tree & loadout (ada setelah SQL rpg-dunia terbaru dijalankan). */
+  skill_build?: unknown;
 }
 
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
-export const MAX_SAVED = 12;
+export const MAX_SLOTS = 3;
 
 let client: SupabaseClient | null = null;
 
@@ -49,8 +57,15 @@ export function friendlyError(message: string | undefined): string {
   if (m.includes("unable to validate email") || m.includes("invalid email")) return "Format email tidak valid.";
   if (m.includes("sudah dipakai pemain lain")) return "Nama karakter sudah dipakai pemain lain. Coba nama lain.";
   if (m.includes("tidak boleh mengandung angka")) return "Nama karakter tidak boleh mengandung angka.";
-  if (m.includes("maksimal 12")) return `Maksimal ${MAX_SAVED} karakter per akun. Hapus salah satu dulu.`;
+  if (m.includes("game_characters_name_unique") || (m.includes("duplicate key") && m.includes("name"))) return "Nama karakter sudah dipakai pemain lain. Coba nama lain.";
+  if (m.includes("game_characters_user_id_slot_key")) return "Slot ini sudah terisi. Muat ulang halaman.";
+  if (m.includes("game_characters_name_check") || (m.includes("violates check constraint") && m.includes("name"))) return "Nama karakter 2–24 huruf, tanpa angka.";
   if (m.includes("sending confirmation") || m.includes("sending email") || m.includes("smtp")) return "Email aktivasi gagal dikirim. Coba lagi beberapa saat lagi atau hubungi admin KINFOLK.";
+  // Update ditolak RLS (0 baris) atau izin kolom belum diberikan → SQL terbaru belum dijalankan.
+  if (m.includes("coerce the result") || m.includes("0 rows") || (m.includes("permission denied") && m.includes("game_characters")))
+    return "Server belum mengizinkan edit karakter. Admin: jalankan ulang supabase/rpg-karakter.sql lalu rpg-dunia.sql di Supabase.";
+  if (m.includes("game_characters") && (m.includes("schema cache") || m.includes("does not exist"))) return "Server game belum disiapkan (SQL rpg-karakter belum dijalankan di Supabase).";
+  if (m.includes("game_") && m.includes("function") && (m.includes("schema cache") || m.includes("does not exist") || m.includes("could not find"))) return "Fitur ini belum disiapkan di server (SQL rpg-dunia belum dijalankan di Supabase).";
   if (m.includes("schema cache") || m.includes("does not exist")) return "Server akun belum disiapkan (SQL karakter-akun belum dijalankan di Supabase).";
   if (m.includes("fetch")) return "Tidak bisa terhubung ke server. Cek koneksi internet.";
   return message || "Terjadi kesalahan. Coba lagi.";
@@ -121,35 +136,134 @@ export async function getUsername(cfg: AccountConfig, userId: string): Promise<s
   return (data?.username as string | undefined) ?? null;
 }
 
-export async function listSaved(cfg: AccountConfig): Promise<SavedCharacter[]> {
-  const { data, error } = await accountClient(cfg)
-    .from("saved_characters")
-    .select("id,code,label,updated_at")
-    .order("updated_at", { ascending: false });
+// ------------------------------------------------------------------ RPG: 3 slot karakter
+export async function listSlots(cfg: AccountConfig): Promise<GameCharacter[]> {
+  const { data, error } = await accountClient(cfg).from("game_characters").select("*").order("slot");
   if (error) throw new Error(friendlyError(error.message));
-  return (data ?? []) as SavedCharacter[];
+  return (data ?? []) as GameCharacter[];
 }
 
-export async function saveCharacter(cfg: AccountConfig, code: string, label: string, id?: number) {
-  const sb = accountClient(cfg).from("saved_characters");
-  const name = decodeConfig(code)?.name.trim() ?? "";
-  const write = (row: Record<string, string>) =>
-    id ? sb.update({ ...row, updated_at: new Date().toISOString() }).eq("id", id) : sb.insert(row);
-  let { error } = await write({ code, label, name });
-  // Kolom "name" belum ada (SQL karakter-nama-unik belum dijalankan) → simpan tanpa cek nama.
-  if (error && /column.*name|name.*column/i.test(error.message)) ({ error } = await write({ code, label }));
+/** Simpan karakter ke slot: buat baru (tanpa id) atau timpa (dengan id). */
+export async function saveSlot(cfg: AccountConfig, input: { slot: number; code: string; name: string; id?: number }): Promise<GameCharacter> {
+  const table = accountClient(cfg).from("game_characters");
+  const row = { slot: input.slot, code: input.code, name: input.name.trim() };
+  const { data, error } = await (input.id ? table.update(row).eq("id", input.id) : table.insert(row)).select("*").single();
   if (error) throw new Error(friendlyError(error.message));
+  return data as GameCharacter;
 }
 
-export async function deleteSaved(cfg: AccountConfig, id: number) {
-  const { error } = await accountClient(cfg).from("saved_characters").delete().eq("id", id);
+export async function deleteSlot(cfg: AccountConfig, id: number) {
+  const { error } = await accountClient(cfg).from("game_characters").delete().eq("id", id);
   if (error) throw new Error(friendlyError(error.message));
 }
 
-/** Nama karakter belum dipakai pemain lain? (nama kosong selalu boleh) */
-export async function characterNameAvailable(cfg: AccountConfig, name: string): Promise<boolean> {
+/** Nama karakter RPG belum dipakai siapa pun? `except` = id karakter sendiri yang sedang diedit. */
+export async function gameNameAvailable(cfg: AccountConfig, name: string, except?: number): Promise<boolean> {
   if (!name.trim()) return true;
-  const { data, error } = await accountClient(cfg).rpc("character_name_available", { p_name: name.trim() });
-  if (error) return true; // fitur cek belum dipasang / jaringan → jangan menghalangi pemain
+  const { data, error } = await accountClient(cfg).rpc("game_name_available", { p_name: name.trim(), p_except: except ?? null });
+  if (error) return true; // belum dipasang / jaringan → jangan menghalangi; server tetap menolak nama ganda
   return data !== false;
+}
+
+// ------------------------------------------------------------------ RPG: dunia (koin, quest, arena, toko)
+export interface Quest {
+  quest: "menang1" | "menang3" | "battle2";
+  progress: number;
+  target: number;
+  reward: number;
+  claimed: boolean;
+}
+
+export interface GameState {
+  coins: number;
+  /** Mata uang langka; undefined bila SQL terbaru belum dijalankan. */
+  shards?: number;
+  /** Alokasi Attribute Points karakter ini. */
+  alloc?: Record<string, number> | null;
+  /** Skill tree & loadout karakter ini. */
+  build?: unknown;
+  /** Enhancement Shards (bahan enhance gear). */
+  enh?: number;
+  /** Inventory gear karakter ini (lihat parseGear di gear.ts). */
+  gear?: unknown;
+  items: string[];
+  level: number;
+  exp: number;
+  quest: Quest | null;
+}
+
+export interface BattleResult {
+  coins: number;
+  exp: number;
+  level: number;
+  levelExp: number;
+  leveledUp: boolean;
+  wallet: number;
+  shards?: number;
+  walletShards?: number;
+  /** Enhancement Shards didapat & saldo. */
+  enh?: number;
+  walletEnh?: number;
+  /** Id katalog gear yang jatuh (peti drop). */
+  drops?: string[];
+}
+
+async function rpc<T>(cfg: AccountConfig, fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await accountClient(cfg).rpc(fn, args);
+  if (error) throw new Error(friendlyError(error.message));
+  return data as T;
+}
+
+export const gameState = (cfg: AccountConfig, characterId: number) => rpc<GameState>(cfg, "game_state", { p_character: characterId });
+export const takeQuest = (cfg: AccountConfig) => rpc<Quest>(cfg, "game_take_quest");
+export const claimQuest = (cfg: AccountConfig) => rpc<{ reward: number; wallet: number }>(cfg, "game_claim_quest");
+export const buyItem = (cfg: AccountConfig, item: string) => rpc<{ wallet: number; item: string }>(cfg, "game_buy_item", { p_item: item });
+export const finishBattle = (cfg: AccountConfig, characterId: number, enemy: string, won: boolean) =>
+  rpc<BattleResult>(cfg, "game_finish_battle", { p_character: characterId, p_enemy: enemy, p_won: won });
+/** Hadiah monster lapangan (kill dikumpulkan klien, dikirim per ±10 detik). */
+export const fieldLoot = (cfg: AccountConfig, characterId: number, kills: Record<string, number>, role: string) =>
+  rpc<BattleResult>(cfg, "game_field_loot", { p_character: characterId, p_kills: kills, p_role: role });
+
+// ---- Gear / Equipment (server memvalidasi koin, shards, slot & kepemilikan)
+export const buyGear = (cfg: AccountConfig, characterId: number, item: string) =>
+  rpc<{ wallet: number; item: string; gear: unknown }>(cfg, "game_buy_gear", { p_character: characterId, p_item: item });
+export const openChest = (cfg: AccountConfig, characterId: number, role: string) =>
+  rpc<{ wallet: number; item: string; gear: unknown }>(cfg, "game_open_chest", { p_character: characterId, p_role: role });
+export const enhanceGear = (cfg: AccountConfig, gearId: number) => rpc<{ wallet: number; enh: number; gear: unknown }>(cfg, "game_enhance_gear", { p_gear: gearId });
+/** Pasang gear ke slot; gearId null = kosongkan slot. */
+export const equipGear = (cfg: AccountConfig, characterId: number, gearId: number | null, slot: string) =>
+  rpc<{ gear: unknown }>(cfg, "game_equip_gear", { p_character: characterId, p_gear: gearId, p_slot: slot });
+
+/** Simpan alokasi Attribute Points (lengkap, bukan selisih). Server memvalidasi total ≤ AP level. */
+export const assignStats = (cfg: AccountConfig, characterId: number, alloc: Record<string, number>) =>
+  rpc<{ alloc: Record<string, number>; unspent: number }>(cfg, "game_assign_stats", { p_character: characterId, p_alloc: alloc });
+
+/** Simpan skill tree & loadout. Server memvalidasi level, urutan cabang, SP & jenis slot. */
+export const setSkills = (cfg: AccountConfig, characterId: number, build: { unlocked: string[]; equip: Record<string, string | null> }) =>
+  rpc<unknown>(cfg, "game_set_skills", { p_character: characterId, p_build: build });
+
+/** Satu karakter milik akun ini (untuk masuk dunia lewat ?slot=id). */
+export async function getCharacter(cfg: AccountConfig, id: number): Promise<GameCharacter | null> {
+  const { data, error } = await accountClient(cfg).from("game_characters").select("*").eq("id", id).maybeSingle();
+  if (error) throw new Error(friendlyError(error.message));
+  return (data as GameCharacter | null) ?? null;
+}
+
+/** Simpan tampilan baru (dari lemari) ke karakter yang sedang dipakai. */
+export async function updateLook(cfg: AccountConfig, id: number, code: string) {
+  const { error } = await accountClient(cfg).from("game_characters").update({ code }).eq("id", id);
+  if (error) throw new Error(friendlyError(error.message));
+}
+
+export const QUEST_TEXT: Record<Quest["quest"], string> = {
+  menang1: "Kalahkan 5 monster di luar Zona Aman",
+  menang3: "Kalahkan 15 monster di luar Zona Aman",
+  battle2: "Kalahkan 10 monster di luar Zona Aman",
+};
+
+/** Item toko yang sudah dimiliki akun ini (lemari bersama semua karakter). */
+export async function listItems(cfg: AccountConfig): Promise<string[]> {
+  const { data, error } = await accountClient(cfg).from("game_items").select("item");
+  if (error) return []; // SQL rpg-dunia belum dijalankan → anggap belum punya apa-apa
+  return (data ?? []).map((r) => (r as { item: string }).item);
 }

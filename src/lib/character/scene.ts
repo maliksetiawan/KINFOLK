@@ -1,19 +1,21 @@
 /**
  * Mesin 3D "Create Your Character" (three.js).
  *
- * Memuat model karakter realistis (.glb, sudah ber-rig), menormalkan ukurannya,
+ * Merakit karakter modular (lihat modular.ts), menormalkan ukurannya,
  * menurunkan lengan dari pose-A ke pose berdiri, lalu menggerakkan leher & kepala
  * mengikuti kursor, plus pilihan gaya (pose statis & animasi jalan/lari). Hanya dimuat di halaman /karakter (import dinamis).
  */
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-// Model dikompres dengan meshopt (gltf-transform) supaya jauh lebih kecil.
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { modelOf, type CharacterConfig } from "./config";
+import { lookKey, type CharacterConfig } from "./config";
+import { assembleCharacter } from "./modular";
+import { equipWeapon, type Weapon } from "./weapons";
+import { dressGear, gearLookKey, styleWeapon, type GearDress, type GearLook } from "./gearVisuals";
+import { createWeaponAura } from "./aura";
+import { weaponVfx } from "./gear";
 
-export type View = "portrait" | "full";
+export type View = "portrait" | "full" | "face";
 
 export interface Stage {
   setConfig(config: CharacterConfig): void;
@@ -22,6 +24,8 @@ export interface Stage {
   capture(width: number, height: number, view: View): string;
   /** Jalankan / hentikan loop animasi (mis. saat tab atau kanvas tidak terlihat). */
   setActive(active: boolean): void;
+  /** Gear terpasang: tampil di tubuh (helm, armor, dll.) + senjata bertema & aura. null = tanpa gear. */
+  setGear(gear: GearLook | null): void;
   dispose(): void;
 }
 
@@ -285,26 +289,32 @@ function aimBone(root: THREE.Object3D, bone: THREE.Bone | undefined, child: THRE
   bone.quaternion.copy(parentWorld.invert().multiply(nextWorld));
 }
 
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const gltfCache = new Map<string, Promise<THREE.Group>>();
 
-export function loadModel(url: string, onProgress: (p: number) => void): Promise<THREE.Group> {
-  let p = gltfCache.get(url);
-  if (!p) {
-    p = new Promise<THREE.Group>((resolve, reject) => {
-      loader.load(
-        url,
-        (gltf) => resolve(prepareSource(gltf.scene, gltf.animations)),
-        (e) => {
-          if (e.total) onProgress(e.loaded / e.total);
-        },
-        reject,
-      );
-    });
-    gltfCache.set(url, p);
-    p.catch(() => gltfCache.delete(url));
-  } else {
+const charCache = new Map<string, Promise<THREE.Group>>();
+
+/** Rakit + normalkan karakter modular untuk satu tampilan (di-cache beberapa tampilan terakhir). */
+export function loadCharacter(config: CharacterConfig, onProgress: (p: number) => void): Promise<THREE.Group> {
+  const key = lookKey(config);
+  let p = charCache.get(key);
+  if (p) {
+    charCache.delete(key);
+    charCache.set(key, p);
     onProgress(1);
+    return p;
+  }
+  p = assembleCharacter(config, onProgress).then(({ model, clips }) => prepareSource(model, clips));
+  charCache.set(key, p);
+  p.catch(() => charCache.delete(key));
+  // Batasi cache: tampilan lama dibuang (materialnya saja; geometri & tekstur dipakai bersama).
+  while (charCache.size > 6) {
+    const [oldKey, old] = charCache.entries().next().value!;
+    charCache.delete(oldKey);
+    old.then((g) =>
+      g.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) (m.material as THREE.Material).dispose();
+      }),
+    ).catch(() => undefined);
   }
   return p;
 }
@@ -313,9 +323,17 @@ export function loadModel(url: string, onProgress: (p: number) => void): Promise
 function prepareSource(model: THREE.Group, clips: THREE.AnimationClip[]): THREE.Group {
   model.userData.clips = clips;
   model.updateMatrixWorld(true);
+  // Topi/rambut procedural tidak ikut diukur (topi penyihir tidak boleh membuat badan mengecil).
+  const acc: [THREE.Object3D, THREE.Object3D][] = [];
+  model.traverse((o) => {
+    if (o.userData.accessory && o.parent) acc.push([o, o.parent]);
+  });
+  acc.forEach(([o]) => o.removeFromParent());
   const box = new THREE.Box3().setFromObject(model, true);
+  acc.forEach(([o, parent]) => parent.add(o));
   const size = box.getSize(new THREE.Vector3());
-  const s = TARGET_HEIGHT / Math.max(size.y, 0.001);
+  // heightScale: slider tinggi badan (diisi perakit modular).
+  const s = (TARGET_HEIGHT * ((model.userData.heightScale as number | undefined) ?? 1)) / Math.max(size.y, 0.001);
   const center = box.getCenter(new THREE.Vector3());
   model.scale.multiplyScalar(s);
   model.position.set(-center.x * s, -box.min.y * s, -center.z * s);
@@ -813,6 +831,60 @@ function rotateBoneWorld(bone: THREE.Bone | undefined, axis: THREE.Vector3, angl
  * Gaya lari ninja: badan condong ke depan, kedua lengan lurus ke belakang. Ditumpuk di atas animasi
  * lari (mocap) dengan bobot `w` (0..1) — panggil setelah poseFrame.
  */
+/**
+ * Pose memanah (ditumpuk di atas mocap): dada menyamping, lengan kiri lurus memegang busur ke arah bidikan,
+ * siku kanan terangkat ke belakang & tangan kanan menarik tali sampai pipi. `pitch` = sudut bidik naik/turun (rad).
+ */
+export function bowPose(asm: Assembly, w: number, pitch = 0) {
+  if (w < 0.01) return;
+  const rootQ = asm.root.getWorldQuaternion(new THREE.Quaternion());
+  const up = new THREE.Vector3(0, 1, 0);
+  const py = Math.sin(THREE.MathUtils.clamp(pitch, -0.6, 0.6));
+  for (const inst of asm.instances) {
+    const { model, rig } = inst;
+    // Bahu kiri maju ke arah sasaran (putar dada ke kanan).
+    rotateBoneWorld(rig.spine, up, -0.55 * w);
+    rotateBoneWorld(rig.head, up, 0.45 * w);
+    const L = (n: string) => findBone(model, `Left${n}`);
+    const R = (n: string) => findBone(model, `Right${n}`);
+    const aims: [THREE.Bone | undefined, THREE.Bone | undefined, THREE.Vector3][] = [
+      // Lengan busur: lurus ke depan (sumbu +Z akar = arah hadap), sedikit ke kiri.
+      [L("Arm"), L("ForeArm"), new THREE.Vector3(0.12, py + 0.06, 1)],
+      [L("ForeArm"), L("Hand"), new THREE.Vector3(0.08, py + 0.06, 1)],
+      // Lengan penarik: siku ke belakang-samping setinggi bahu, tangan kembali ke pipi.
+      [R("Arm"), R("ForeArm"), new THREE.Vector3(-1, py * 0.6 + 0.2, -0.15)],
+      [R("ForeArm"), R("Hand"), new THREE.Vector3(0.72, py * 0.4 + 0.22, 0.66)],
+    ];
+    for (const [bone, child, dir] of aims) {
+      if (!bone || !child) continue;
+      const before = bone.quaternion.clone();
+      aimBone(model, bone, child, dir.clone().normalize().applyQuaternion(rootQ));
+      bone.quaternion.copy(before.slerp(bone.quaternion, w));
+    }
+  }
+}
+
+/** Merapal sambil jalan (overlay): lengan kanan (tongkat) terangkat lurus ke depan, dada sedikit memutar. */
+export function castPose(asm: Assembly, w: number) {
+  if (w < 0.01) return;
+  const rootQ = asm.root.getWorldQuaternion(new THREE.Quaternion());
+  const up = new THREE.Vector3(0, 1, 0);
+  for (const inst of asm.instances) {
+    const { model, rig } = inst;
+    rotateBoneWorld(rig.spine, up, 0.2 * w);
+    const aims: [THREE.Bone | undefined, THREE.Bone | undefined, THREE.Vector3][] = [
+      [findBone(model, "RightArm"), findBone(model, "RightForeArm"), new THREE.Vector3(-0.25, 0.15, 1)],
+      [findBone(model, "RightForeArm"), findBone(model, "RightHand"), new THREE.Vector3(-0.05, 0.3, 1)],
+    ];
+    for (const [bone, child, dir] of aims) {
+      if (!bone || !child) continue;
+      const before = bone.quaternion.clone();
+      aimBone(model, bone, child, dir.clone().normalize().applyQuaternion(rootQ));
+      bone.quaternion.copy(before.slerp(bone.quaternion, w));
+    }
+  }
+}
+
 export function ninjaRun(asm: Assembly, w: number) {
   if (w < 0.01) return;
   const rootQ = asm.root.getWorldQuaternion(new THREE.Quaternion());
@@ -919,10 +991,16 @@ export function buildAssembly(source: THREE.Group, key: string): Assembly {
   const neckBone = findBone(inst.model, "neck", "neck_01")?.getWorldPosition(new THREE.Vector3());
   const headY = headBone ? headBone.y : TARGET_HEIGHT * 0.9;
   const neckY = neckBone ? neckBone.y : headY - 0.12;
-    return { key, root, instances: [inst], headY, neckY, topY: TARGET_HEIGHT, height: TARGET_HEIGHT, headDrop: 0, headX: 0 };
+  // Slider tinggi badan & ukuran kepala ikut menggeser bingkai kamera.
+  const h = TARGET_HEIGHT * ((source.userData.heightScale as number | undefined) ?? 1);
+  const topY = h + (((source.userData.headScale as number | undefined) ?? 1) - 1) * 0.25;
+  return { key, root, instances: [inst], headY, neckY, topY, height: h, headDrop: 0, headX: 0 };
 }
 
 /** Bahan finishing: buang warna asli, pertahankan relief (normal map) → seperti patung/zirah. */
+/** Efek bahan untuk seluruh karakter (belum dipakai di UI; disiapkan untuk kosmetik toko). */
+export type Finish = "original" | "lacquer" | "chrome" | "gold" | "rosegold" | "bronze" | "porcelain" | "pearl" | "jade" | "obsidian" | "glass" | "hologram" | "crimson" | "anime";
+
 // ------------------------------------------------------------------ Anime
 let toonRamp: THREE.DataTexture | null = null;
 /** Tiga tingkat terang-gelap yang tegas (cel shading). */
@@ -976,7 +1054,7 @@ function setOutlines(inst: Instance, on: boolean) {
   }
 }
 
-function finishMaterial(src: THREE.MeshStandardMaterial, finish: CharacterConfig["finish"], glow: number): THREE.Material {
+function finishMaterial(src: THREE.MeshStandardMaterial, finish: Finish, glow: number): THREE.Material {
   if (finish === "anime") {
     // Warna asli dipertahankan, cahaya dipecah jadi 3 tingkat tegas seperti gambar anime.
     return new THREE.MeshToonMaterial({
@@ -1066,7 +1144,7 @@ function finishMaterial(src: THREE.MeshStandardMaterial, finish: CharacterConfig
   return mat;
 }
 
-export function applyFinish(asm: Assembly, finish: CharacterConfig["finish"], glow: number) {
+export function applyFinish(asm: Assembly, finish: Finish, glow: number) {
   for (const inst of asm.instances) {
     inst.finishMats.forEach((m) => m.dispose());
     inst.finishMats = [];
@@ -1104,9 +1182,23 @@ interface CamPose {
 /** Ruang tambahan di atas kepala untuk gaya yang mengangkat tangan (Full figure). */
 const POSE_HEADROOM: Partial<Record<CharacterConfig["pose"], number>> = { victory: 0.5, wave: 0.2, jump: 0.75, hype: 0.5, flex: 0.1, spell: 0.15, combo: 0.2 };
 
-function cameraFor(view: View, asm: Assembly | null, aspect: number, pose: CharacterConfig["pose"] = "stand"): CamPose {
+export function cameraFor(view: View, asm: Assembly | null, aspect: number, pose: CharacterConfig["pose"] = "stand"): CamPose {
   const headY = asm?.headY ?? 1.62;
   const height = (asm?.height ?? TARGET_HEIGHT) + (view === "full" ? (POSE_HEADROOM[pose] ?? 0) : 0);
+  if (view === "face") {
+    // Close-up muka (tab Wajah & Rambut): kepala utuh di tengah layar.
+    const fov = 26;
+    const tan = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+    const drop = asm?.headDrop ?? 0;
+    const hx = asm?.headX ?? 0;
+    const topY = asm?.topY ?? TARGET_HEIGHT;
+    const neckY = asm?.neckY ?? headY - 0.12;
+    const bottom = neckY - 0.06 - drop;
+    const top = topY + 0.08 - drop;
+    const center = (bottom + top) / 2;
+    const d = Math.max((top - bottom) / 2 / tan / 0.8, 0.2 / (tan * aspect));
+    return { pos: new THREE.Vector3(hx, center + 0.02, d), target: new THREE.Vector3(hx, center, 0), fov };
+  }
   if (view === "portrait") {
     // Bahu sampai puncak kepala (termasuk topi/helm) masuk utuh, dengan ruang kosong di atas kepala.
     const fov = 30;
@@ -1193,31 +1285,72 @@ export function createStage(canvas: HTMLCanvasElement, initial: CharacterConfig,
   };
   applyLook();
 
+  // Senjata kelas di tangan (pedang / busur / tongkat + buku) — dipasang ulang bila model atau kelas berganti.
+  let weapons: Weapon[] = [];
+  let dresses: GearDress[] = [];
+  let weaponKey = "";
+  let gear: GearLook | null = null;
+  const aura = createWeaponAura(scene, false);
+  const auraBody = new THREE.Vector3();
+  const auraHand = new THREE.Vector3();
+  const dropWeapons = () => {
+    weapons.forEach((w) => w.dispose());
+    dresses.forEach((d) => d.dispose());
+    weapons = [];
+    dresses = [];
+    weaponKey = "";
+  };
+  const syncWeapons = (t: number, dt: number) => {
+    if (!current) return;
+    const k = `${current.key}|${config.role}|${gearLookKey(gear)}`;
+    if (k !== weaponKey) {
+      dropWeapons();
+      weaponKey = k;
+      aura.set(weaponVfx(gear?.weapon));
+      for (const inst of current.instances) {
+        // Gear tubuh dulu (menyembunyikan penutup kepala lemari), lalu senjata bertema.
+        dresses.push(dressGear(inst.model, gear, { lights: true }));
+        const w = styleWeapon(equipWeapon(inst.model, config.role), gear?.weapon, { lights: true });
+        if (w) weapons.push(w);
+      }
+    }
+    for (const w of weapons) w.update(t);
+    for (const d of dresses) d.update(t);
+    const inst = current.instances[0];
+    if (inst) {
+      inst.model.getWorldPosition(auraBody);
+      if (weapons[0]) weapons[0].obj.getWorldPosition(auraHand);
+      else auraHand.copy(auraBody).setY(auraBody.y + 0.9);
+      aura.update(dt, t, auraBody, auraHand, true);
+    }
+  };
+
   const showAssembly = (cfg: CharacterConfig) => {
-    const k = cfg.character;
+    const k = lookKey(cfg);
     if (current?.key === k || loadingKey === k) return;
     loadingKey = k;
-    options.onLoading?.(0);
-    loadModel(modelOf(k).file, (p) => {
-      if (loadingKey === k) options.onLoading?.(p);
+    if (!current) options.onLoading?.(0);
+    loadCharacter(cfg, (p) => {
+      if (loadingKey === k && p < 1) options.onLoading?.(p);
     })
       .then((source) => {
         if (loadingKey !== k) return;
         loadingKey = null;
         const next = buildAssembly(source, k);
         if (current) {
+          dropWeapons();
           scene.remove(current.root);
           releaseAssembly(current);
         }
         current = next;
         current.root.rotation.y = yaw;
         applyPose(current, config.pose);
-        applyFinish(current, config.finish, GLOW[config.glow]);
         scene.add(current.root);
         options.onLoading?.(null);
         if (!active) renderer.render(scene, camera);
       })
-      .catch(() => {
+      .catch((err) => {
+        console.error("[karakter] gagal merakit karakter", err);
         if (loadingKey === k) loadingKey = null;
         options.onLoading?.(null);
         options.onError?.();
@@ -1339,6 +1472,8 @@ export function createStage(canvas: HTMLCanvasElement, initial: CharacterConfig,
         turnBone(rig.neck, neckRest, headYaw * 0.4 * look, headPitch * 0.4 * look);
         turnBone(rig.head, headRest, headYaw * 0.6 * look, headPitch * 0.6 * look);
       }
+      current.root.updateMatrixWorld(true);
+      syncWeapons(t, dt);
       // Ikuti kepala untuk bingkai Portrait (pelan, supaya angguk/joget tidak bikin kamera goyang).
       const head = current.instances[0]?.rig.head;
       if (head) {
@@ -1378,12 +1513,9 @@ export function createStage(canvas: HTMLCanvasElement, initial: CharacterConfig,
     setConfig(next) {
       const prev = config;
       config = next;
-      if (next.character !== prev.character) showAssembly(next);
+      if (lookKey(next) !== lookKey(prev)) showAssembly(next);
       else if (current) {
         if (next.pose !== prev.pose) applyPose(current, next.pose);
-      }
-      if (current && (next.finish !== prev.finish || (next.finish === "hologram" && next.glow !== prev.glow))) {
-        applyFinish(current, next.finish, GLOW[next.glow]);
       }
       if (next.scene !== prev.scene) {
         if (particles.obj) {
@@ -1433,7 +1565,12 @@ export function createStage(canvas: HTMLCanvasElement, initial: CharacterConfig,
         raf = requestAnimationFrame(loop);
       }
     },
+    setGear(next) {
+      gear = next;
+    },
     dispose() {
+      dropWeapons();
+      aura.dispose();
       cancelAnimationFrame(raf);
       timer.dispose();
       ro.disconnect();
