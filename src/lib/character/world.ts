@@ -10,40 +10,129 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { modelOf, type CharacterConfig } from "./config";
+import { clampLevel, decodeConfig, getLevelTitle, lookKey, type CharacterConfig } from "./config";
+import { drawNameplate } from "./titleCanvas";
+import { createArena, type CombatStyle, type FieldCombat } from "./arena";
+import { equipWeapon, type Weapon } from "./weapons";
+import { createWeaponAura } from "./aura";
+import { dressGear, gearLookKey, styleWeapon, type GearDress } from "./gearVisuals";
+import type { GearLook, WeaponVfx } from "./gear";
+import { buildStructures, FORT, HAMLET } from "./structures";
+import { buildPlaza, PLAZA, PLAZA_PATHS, PLAZA_R, SAFE_R, SPAWN_POINT, ZONES, type ZoneId } from "./plaza";
 import {
-  GLOW,
-  applyFinish,
   applyPose,
   buildAssembly,
   disposeObject,
+  loadCharacter,
   loadMocap,
-  loadModel,
+  mocapDuration,
   ninjaRun,
+  bowPose,
+  castPose,
   playMocap,
   poseFrame,
   releaseAssembly,
   type Assembly,
 } from "./scene";
 
+/** Pemain lain di plaza (dari Supabase Realtime). */
+export interface PeerState {
+  id: string;
+  name: string;
+  /** Kode tampilan (encodeConfig). */
+  code: string;
+  x: number;
+  y: number;
+  z: number;
+  /** Arah hadap (radian). */
+  f: number;
+  /** Nama animasi yang sedang diputar. */
+  a: string;
+  /** Level karakter (nameplate & gelar). */
+  l?: number;
+}
+
+export interface Pose {
+  x: number;
+  y: number;
+  z: number;
+  f: number;
+  a: string;
+}
+
 export interface World {
   dispose(): void;
+  /** Posisi & animasi pemain sendiri (untuk dikirim ke pemain lain). */
+  getPose(): Pose;
+  upsertPeer(peer: PeerState): void;
+  removePeer(id: string): void;
+  /** Gelembung chat di atas kepala ("me" = diri sendiri). */
+  bubble(id: string, text: string): void;
+  /** Emote: animasi berulang (mis. "sit", "dance") atau sekali jalan (mis. "attack"); null = berhenti. */
+  emote(name: string | null, once?: boolean): void;
+  /** Ganti tampilan karakter sendiri (dari lemari). */
+  setLook(config: CharacterConfig): void;
+  /** Level sendiri (nameplate "[Lv. XX] Nama" + badge gelar). */
+  setLevel(level: number): void;
+  /** Matikan kontrol keyboard (mis. saat panel/chat terbuka). */
+  setControls(enabled: boolean): void;
   /** Joystick sentuh: x = kanan, y = maju, panjang 0..1. */
   setMove(x: number, y: number): void;
   /** Geser kamera (piksel). */
   look(dx: number, dy: number): void;
   jump(): void;
   toggleView(): void;
+  /** Pertarungan real-time di seluruh dunia (monster lapangan). */
+  combat: FieldCombat;
+  /** Pindahkan pemain ke titik (x, z) dunia. */
+  teleport(x: number, z: number, facing?: number): void;
+  /** Gambar peta dari atas (JPEG data URL, dibuat sekali). Promise selesai di frame berikutnya. */
+  mapImage(): Promise<string | null>;
+  /** Posisi langsung untuk penanda peta. */
+  mapState(): MapState;
+  /** Aura tubuh dari senjata utama (null = tanpa aura). */
+  setAura(theme: WeaponVfx | null): void;
+  /** Gear terpasang (tampil di tubuh + senjata bertema). */
+  setGear(gear: GearLook | null): void;
 }
 
+/** Peta dunia: gambar mencakup x,z ∈ [−radius, radius]; utara (−Z) di atas, timur (+X) di kanan. */
+export interface MapState {
+  radius: number;
+  player: { x: number; z: number; facing: number };
+  peers: { x: number; z: number; name: string }[];
+  foes: { x: number; z: number; boss: boolean }[];
+  /** Tempat penting (label peta). r > 0 = lingkaran area. */
+  landmarks: { id: string; name: string; x: number; z: number; r: number; kind: "zone" | "area" | "water"; label: "above" | "below" | "left" | "right" | "none" }[];
+  /** Jari-jari batas yang bisa dijelajahi. */
+  playRadius: number;
+}
+/** Setengah lebar area yang digambar di peta. */
+export const MAP_RADIUS = 110;
+const ZONE_NAMES: Record<ZoneId, string> = {
+  campfire: "Api Unggun",
+  hall: "Hall of Memories",
+  market: "Merchant Market",
+  arena: "Portal Arena",
+  quest: "Papan Misi",
+  wardrobe: "Lemari",
+};
+
 export interface WorldOptions {
+  /** Level karakter sendiri untuk nameplate (null/undefined = tanpa level, mis. mode lokal). */
+  level?: number | null;
   onLoading?: (progress: number | null) => void;
   onError?: () => void;
-  onLock?: (locked: boolean) => void;
   /** Kualitas grafis: low = perangkat lama, medium = ponsel, high = PC/HP kuat. */
   quality?: Quality;
   /** Dipanggil sekali bila perangkat tetap berat walau resolusi sudah diturunkan maksimal. */
   onSlow?: () => void;
+  /** Zona yang bisa diinteraksi (dekat papan misi, portal, dll.) berubah. */
+  onZone?: (zone: ZoneId | null) => void;
+  /** Tombol E ditekan di dalam zona. */
+  onInteract?: (zone: ZoneId) => void;
+  /** Nama area berubah (mis. "Campfire Plaza"). */
+  onArea?: (area: string) => void;
 }
 
 export type Quality = "low" | "medium" | "high";
@@ -99,7 +188,7 @@ function ridged(x: number, z: number, octaves = 6, seed = 0): number {
   return sum / norm;
 }
 /** Pembangkit acak dengan benih tetap — dunia selalu sama tiap dibuka. */
-function rng(seed: number) {
+export function rng(seed: number) {
   let s = seed >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -124,6 +213,12 @@ const LAKE = new THREE.Vector2(-30, 20);
 const LAKE_R = 24;
 const SPAWN = new THREE.Vector2(0, 52);
 const PLAY_R = 104;
+const MAP_LANDMARKS: MapState["landmarks"] = [
+  { id: "safe", name: "Campfire Plaza · Zona Aman", x: PLAZA.x, z: PLAZA.y, r: SAFE_R, kind: "area", label: "above" },
+  { id: "lake", name: "Danau", x: LAKE.x, z: LAKE.y, r: 0, kind: "water", label: "below" },
+  // Plaza rapat: hanya Hall, Market & Portal yang berlabel; sisanya titik (nama muncul saat disorot).
+  ...ZONES.map((z) => ({ id: z.id, name: ZONE_NAMES[z.id], x: z.x, z: z.z, r: 0, kind: "zone" as const, label: z.id === "hall" ? ("left" as const) : z.id === "market" ? ("right" as const) : z.id === "arena" ? ("above" as const) : ("none" as const) })),
+];
 
 function makePaths(): THREE.Vector2[][] {
   const curve = (pts: [number, number][]) =>
@@ -151,6 +246,7 @@ function makePaths(): THREE.Vector2[][] {
       [52, 6],
       [66, -6],
     ]),
+    ...PLAZA_PATHS.map((pts) => curve(pts)),
   ];
 }
 
@@ -172,7 +268,8 @@ function distToPaths(paths: THREE.Vector2[][], x: number, z: number): number {
   return Math.sqrt(best);
 }
 
-function rawHeight(x: number, z: number): number {
+/** Tinggi tanah alami (sebelum pelataran bangunan diratakan). */
+function naturalHeight(x: number, z: number): number {
   let h = (fbm(x * 0.008 + 3.1, z * 0.008 - 1.7) - 0.5) * 14 + (fbm(x * 0.035 + 50, z * 0.035, 3, 9) - 0.5) * 2.4;
   h += 9.5 * Math.exp(-((x - 42) ** 2 + (z + 38) ** 2) / (2 * 20 ** 2));
   h += 6 * Math.exp(-((x + 58) ** 2 + (z + 46) ** 2) / (2 * 17 ** 2));
@@ -180,10 +277,26 @@ function rawHeight(x: number, z: number): number {
   const d = Math.hypot(x - LAKE.x, z - LAKE.y) / LAKE_R;
   h = THREE.MathUtils.lerp(h, 0.8, 1 - smoothstep(1.0, 1.9, d));
   h = THREE.MathUtils.lerp(h, -3.4, 1 - smoothstep(0.3, 1.05, d));
+  // Plaza (spawn) + Hall & Market di sekitarnya: rata.
   const s = Math.hypot(x - SPAWN.x, z - SPAWN.y);
-  h = THREE.MathUtils.lerp(h, 1.2, 1 - smoothstep(6, 16, s));
+  h = THREE.MathUtils.lerp(h, 1.2, 1 - smoothstep(25, 36, s));
   const r = Math.hypot(x, z);
   h += smoothstep(92, 128, r) ** 2 * 26;
+  return h;
+}
+
+/** Pelataran rata di bawah benteng & desa supaya bangunan tidak tenggelam di lereng (pinggirnya landai). */
+const PADS = [
+  { x: FORT.x, z: FORT.z, r: 15, out: 26 },
+  { x: HAMLET.x, z: HAMLET.z, r: 14, out: 23 },
+].map((p) => ({ ...p, h: naturalHeight(p.x, p.z) }));
+
+function rawHeight(x: number, z: number): number {
+  let h = naturalHeight(x, z);
+  for (const p of PADS) {
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < p.out) h = THREE.MathUtils.lerp(h, p.h, 1 - smoothstep(p.r, p.out, d));
+  }
   return h;
 }
 
@@ -257,7 +370,7 @@ function loadImage(url: string, manager: THREE.LoadingManager): Promise<HTMLImag
 }
 
 /** Kartu gumpalan daun: daun foto (dengan alpha) ditempel acak membentuk rumpun — untuk tajuk pohon. */
-async function makeLeafCard(manager: THREE.LoadingManager): Promise<THREE.Texture> {
+export async function makeLeafCard(manager: THREE.LoadingManager): Promise<THREE.Texture> {
   const [diff, alpha] = await Promise.all([loadImage(`${ASSETS}/tex/leaves_diff.jpg`, manager), loadImage(`${ASSETS}/tex/leaves_alpha.jpg`, manager)]);
   const W = diff.width;
   const H = diff.height;
@@ -334,7 +447,7 @@ async function makeLeafCard(manager: THREE.LoadingManager): Promise<THREE.Textur
   return tex;
 }
 
-async function loadProp(id: string, loader: GLTFLoader, texLoader: THREE.TextureLoader) {
+export async function loadProp(id: string, loader: GLTFLoader, texLoader: THREE.TextureLoader) {
   const gltf = await loader.loadAsync(`${ASSETS}/models/${id}/${id}.gltf`);
   gltf.scene.updateMatrixWorld(true);
   const groups = new Map<THREE.Material, THREE.BufferGeometry[]>();
@@ -556,7 +669,7 @@ void main() {
 `;
 
 // ------------------------------------------------------------------ Pohon
-function treeGeometry(seed: number, variant: number) {
+export function treeGeometry(seed: number, variant: number) {
   const r = rng(seed);
   const wood: THREE.BufferGeometry[] = [];
   const leaves: THREE.BufferGeometry[] = [];
@@ -621,7 +734,7 @@ function treeGeometry(seed: number, variant: number) {
   return { wood: mergeGeometries(wood)!, leaves: mergeGeometries(leaves)!, height: H };
 }
 
-function windMaterial<T extends THREE.MeshStandardMaterial>(mat: T, time: { value: number }, strength: number, minY: number): T {
+export function windMaterial<T extends THREE.MeshStandardMaterial>(mat: T, time: { value: number }, strength: number, minY: number): T {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = time;
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime;").replace(
@@ -687,7 +800,8 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
     for (let ix = 0; ix < N; ix++) {
       const x = -HALF + ix * CELL;
       const z = -HALF + iz * CELL;
-      const d = distToPaths(paths, x, z);
+      // Lantai plaza dihitung sebagai "jalan" (tanpa rumput, warna tanah jalan).
+      const d = Math.min(distToPaths(paths, x, z), Math.max(0, Math.hypot(x - PLAZA.x, z - PLAZA.y) - (PLAZA_R - 0.5)));
       pathD[iz * N + ix] = d;
       heights[iz * N + ix] = rawHeight(x, z) - (1 - smoothstep(0.6, 2.2, d)) * 0.12;
     }
@@ -710,7 +824,7 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
     const r = Math.hypot(x, z);
     if (r > 124) continue;
     const h = heightAt(field, x, z);
-    if ((h < 0.7 && lakeMask(x, z) > 0) || distToPaths(paths, x, z) < 4 || Math.hypot(x - SPAWN.x, z - SPAWN.y) < 10) continue;
+    if ((h < 0.7 && lakeMask(x, z) > 0) || distToPaths(paths, x, z) < 4 || Math.hypot(x - SPAWN.x, z - SPAWN.y) < 33) continue;
     const forest = fbm(x * 0.02 + 7, z * 0.02 - 3, 3, 4);
     if (r < 96 && forest < 0.44 + rand() * 0.12) continue;
     if (!free(x, z, r > 100 ? 3.5 : 5)) continue;
@@ -735,7 +849,7 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
         x = (rand() - 0.5) * 2 * 102;
         z = (rand() - 0.5) * 2 * 102;
       }
-      if (Math.hypot(x, z) > 110 || (heightAt(field, x, z) < 0.35 && lakeMask(x, z) > 0) || distToPaths(paths, x, z) < 2.2 || Math.hypot(x - SPAWN.x, z - SPAWN.y) < 5) continue;
+      if (Math.hypot(x, z) > 110 || (heightAt(field, x, z) < 0.35 && lakeMask(x, z) > 0) || distToPaths(paths, x, z) < 2.2 || Math.hypot(x - SPAWN.x, z - SPAWN.y) < 29) continue;
       const s = opts.s[0] + rand() * (opts.s[1] - opts.s[0]);
       if (opts.r > 0 && !free(x, z, opts.gap ?? 0.5)) continue;
       props[id].push({ x, z, s, yaw: rand() * Math.PI * 2, kind: 0, tilt: opts.tilt });
@@ -994,8 +1108,8 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
     board.position.y = 1.45;
     sign.add(post, board);
     sign.traverse((o) => (o.castShadow = true));
-    const sx = SPAWN.x + 2.6;
-    const sz = SPAWN.y - 4;
+    const sx = SPAWN.x + 3;
+    const sz = SPAWN.y + 17;
     sign.position.set(sx, heightAt(field, sx, sz), sz);
     sign.rotation.y = -0.35;
     scene.add(sign);
@@ -1017,6 +1131,11 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
       const len = Math.hypot(nx, nz) || 1;
       const x = a.x + (nx / len) * 2.4;
       const z = a.y + (nz / len) * 2.4;
+      // Tidak ada pagar di dalam & sekitar plaza.
+      if (Math.hypot(x - PLAZA.x, z - PLAZA.y) < SAFE_R) {
+        prev = null;
+        continue;
+      }
       const p = new THREE.Vector3(x, heightAt(field, x, z), z);
       posts.push(new THREE.Matrix4().makeRotationZ((hash2(i, 3) - 0.5) * 0.08).setPosition(p.x, p.y - 0.05, p.z));
       obstacles.push({ x, z, r: 0.2 });
@@ -1064,6 +1183,23 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
     dock.rotation.y = Math.atan2(dir.x, dir.y);
     scene.add(dock);
   }
+
+  // ---- Campfire Plaza (api unggun, Hall of Memories, Merchant Market, Portal Arena, papan misi, lemari)
+  const plaza = buildPlaza({
+    scene,
+    loader: new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
+    heightAt: (x, z) => heightAt(field, x, z),
+    obstacles,
+    low,
+    canvasTexture,
+  });
+  // Landmark Kenney: Benteng Kerangka & Desa Pos Jaga.
+  const structures = buildStructures({
+    scene,
+    loader: new GLTFLoader(),
+    heightAt: (x, z) => heightAt(field, x, z),
+    obstacles,
+  });
 
   // ---- Bangun semua yang butuh aset (langit, tanah bertekstur, pohon, semak, batu, air)
   const groundMats: THREE.Material[] = [];
@@ -1265,7 +1401,7 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
 
   // ---- Karakter
   const player = {
-    pos: new THREE.Vector3(SPAWN.x, heightAt(field, SPAWN.x, SPAWN.y), SPAWN.y),
+    pos: new THREE.Vector3(SPAWN_POINT.x, heightAt(field, SPAWN_POINT.x, SPAWN_POINT.y), SPAWN_POINT.y),
     vel: new THREE.Vector3(),
     vy: 0,
     grounded: true,
@@ -1273,32 +1409,251 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
     flip: 0,
     flipping: false,
     ninja: 0,
+    bow: 0, cast: 0,
     facing: Math.PI,
     anim: "",
     animT: 0,
   };
   let asm: Assembly | null = null;
   const name = config.name.trim();
-  const tagTex = canvasTexture(1024, 256, (g) => {
-    if (!name) return;
-    g.font = "600 96px system-ui, -apple-system, sans-serif";
-    const w = Math.min(980, g.measureText(name).width + 120);
-    const x = (1024 - w) / 2;
-    g.fillStyle = "rgba(10,12,16,0.55)";
-    g.beginPath();
-    g.roundRect(x, 48, w, 160, 80);
-    g.fill();
-    g.fillStyle = "#ffffff";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(name, 512, 132);
-  });
-  // Ukuran tetap di layar (tidak mengecil saat kamera menjauh) supaya nama selalu terbaca.
-  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTex, depthWrite: false, depthTest: false, transparent: true, fog: false, sizeAttenuation: false }));
-  tag.scale.set(0.24, 0.06, 1);
-  tag.renderOrder = 10;
+  /** Label nama di atas kepala: ukuran tetap di layar supaya selalu terbaca. */
+  const makeLabel = (text: string, opts: { bubble?: boolean } = {}) => {
+    const tex = canvasTexture(1024, 256, (g) => {
+      if (!text) return;
+      g.font = opts.bubble ? "500 64px system-ui, -apple-system, sans-serif" : "600 96px system-ui, -apple-system, sans-serif";
+      const w = Math.min(1000, g.measureText(text).width + 120);
+      const x = (1024 - w) / 2;
+      g.fillStyle = opts.bubble ? "rgba(255,255,255,0.92)" : "rgba(10,12,16,0.55)";
+      g.beginPath();
+      g.roundRect(x, 48, w, 160, opts.bubble ? 40 : 80);
+      g.fill();
+      g.fillStyle = opts.bubble ? "#111318" : "#ffffff";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(text, 512, 132, 940);
+    });
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: false, transparent: true, fog: false, sizeAttenuation: false }));
+    sprite.scale.set(0.24, 0.06, 1);
+    sprite.renderOrder = 10;
+    scene.add(sprite);
+    return {
+      sprite,
+      dispose() {
+        scene.remove(sprite);
+        tex.dispose();
+        sprite.material.dispose();
+      },
+    };
+  };
+  /**
+   * Nameplate: "[Lv. XX] Nama" + badge gelar berwarna tier di bawahnya. Tier tertinggi bergradien
+   * mengalir → kanvasnya digambar ulang ±12×/detik (hanya untuk nameplate tier itu).
+   */
+  const makePlate = (plateName: string, level: number | null) => {
+    if (level === null) {
+      const l = makeLabel(plateName);
+      return { sprite: l.sprite, level: null as number | null, setLevel: () => {}, animate: () => {}, dispose: l.dispose };
+    }
+    const W = 1024;
+    const H = 512;
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const g = c.getContext("2d")!;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    let lv = clampLevel(level);
+    let last = -1;
+    const draw = (phase: number) => {
+      drawNameplate(g, W, H, lv, plateName, phase);
+      tex.needsUpdate = true;
+    };
+    draw(0);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: false, transparent: true, fog: false, sizeAttenuation: false }));
+    sprite.scale.set(0.24, 0.12, 1);
+    // Titik jangkar = baris nama (badge gelar menggantung di bawahnya, di atas kepala).
+    sprite.center.set(0.5, 0.82);
+    sprite.renderOrder = 10;
+    scene.add(sprite);
+    return {
+      sprite,
+      get level() {
+        return lv;
+      },
+      setLevel(next: number) {
+        const n = clampLevel(next);
+        if (n === lv) return;
+        lv = n;
+        draw(0);
+      },
+      animate(t: number) {
+        if (!getLevelTitle(lv).gradient || !sprite.visible) return;
+        const step = Math.floor(t * 12);
+        if (step === last) return;
+        last = step;
+        draw((t / 3) % 1);
+      },
+      dispose() {
+        scene.remove(sprite);
+        tex.dispose();
+        sprite.material.dispose();
+      },
+    };
+  };
+  const nameLabel = makePlate(name, options.level ?? null);
+  const tag = nameLabel.sprite;
   tag.visible = !!name;
-  scene.add(tag);
+  const tagTex = { dispose: () => nameLabel.dispose() };
+
+  // ---- Gelembung chat (diri sendiri & pemain lain)
+  const bubbles = new Map<string, { label: ReturnType<typeof makeLabel>; until: number }>();
+  const setBubble = (id: string, text: string) => {
+    bubbles.get(id)?.label.dispose();
+    const clean = text.length > 60 ? `${text.slice(0, 58)}…` : text;
+    bubbles.set(id, { label: makeLabel(clean, { bubble: true }), until: performance.now() + 6000 });
+  };
+  const placeBubble = (id: string, x: number, y: number, z: number) => {
+    const b = bubbles.get(id);
+    if (!b) return;
+    if (performance.now() > b.until) {
+      b.label.dispose();
+      bubbles.delete(id);
+      return;
+    }
+    b.label.sprite.position.set(x, y + 0.42, z);
+  };
+
+  // ---- Pemain lain (multiplayer)
+  interface Peer {
+    state: PeerState;
+    pos: THREE.Vector3;
+    facing: number;
+    asm: Assembly | null;
+    key: string;
+    loading: string | null;
+    anim: string;
+    animT: number;
+    label: ReturnType<typeof makePlate>;
+  }
+  const peers = new Map<string, Peer>();
+  const MAX_PEERS = byQ(6, 12, 20);
+  const loadPeerLook = (peer: Peer) => {
+    const cfg = decodeConfig(peer.state.code);
+    if (!cfg) return;
+    const key = lookKey(cfg);
+    if (peer.key === key || peer.loading === key) return;
+    peer.loading = key;
+    loadCharacter(cfg, () => {})
+      .then((source) => {
+        if (!active || peers.get(peer.state.id) !== peer || peer.loading !== key) return;
+        if (peer.asm) {
+          scene.remove(peer.asm.root);
+          releaseAssembly(peer.asm);
+        }
+        const next = buildAssembly(source, key);
+        next.root.rotation.order = "YXZ";
+        next.root.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh) o.castShadow = !low;
+        });
+        peer.asm = next;
+        peer.key = key;
+        peer.loading = null;
+        peer.anim = "";
+        scene.add(next.root);
+      })
+      .catch(() => (peer.loading = null));
+  };
+  const upsertPeer = (state: PeerState) => {
+    let peer = peers.get(state.id);
+    if (!peer) {
+      if (peers.size >= MAX_PEERS) return;
+      peer = {
+        state,
+        pos: new THREE.Vector3(state.x, state.y, state.z),
+        facing: state.f,
+        asm: null,
+        key: "",
+        loading: null,
+        anim: "",
+        animT: 0,
+        label: makePlate(state.name, state.l ?? null),
+      };
+      peers.set(state.id, peer);
+    } else if (peer.state.name !== state.name || (peer.label.level === null) !== (state.l == null)) {
+      peer.label.dispose();
+      peer.label = makePlate(state.name, state.l ?? null);
+    } else if (state.l != null) peer.label.setLevel(state.l);
+    peer.state = state;
+    loadPeerLook(peer);
+  };
+  const removePeer = (id: string) => {
+    const peer = peers.get(id);
+    if (!peer) return;
+    peers.delete(id);
+    peer.label.dispose();
+    if (peer.asm) {
+      scene.remove(peer.asm.root);
+      releaseAssembly(peer.asm);
+    }
+    bubbles.get(id)?.label.dispose();
+    bubbles.delete(id);
+  };
+  const stepPeers = (dt: number) => {
+    const k = 1 - Math.exp(-dt * 10);
+    for (const peer of peers.values()) {
+      const s = peer.state;
+      peer.pos.x += (s.x - peer.pos.x) * k;
+      peer.pos.y += (s.y - peer.pos.y) * k;
+      peer.pos.z += (s.z - peer.pos.z) * k;
+      // Terlalu jauh dari posisi terakhir (teleport) → langsung pindah.
+      if (peer.pos.distanceToSquared(new THREE.Vector3(s.x, s.y, s.z)) > 100) peer.pos.set(s.x, s.y, s.z);
+      let diff = s.f - peer.facing;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      peer.facing += diff * k;
+      const top = peer.asm?.topY ?? 1.8;
+      peer.label.sprite.position.set(peer.pos.x, peer.pos.y + top + 0.2, peer.pos.z);
+      peer.label.animate(performance.now() / 1000);
+      placeBubble(s.id, peer.pos.x, peer.pos.y + top + 0.2, peer.pos.z);
+      const asm = peer.asm;
+      if (!asm) continue;
+      const want = s.a || "idle";
+      if (peer.anim !== want && playMocap(asm, want, 0.25)) {
+        peer.anim = want;
+        peer.animT = 0;
+      }
+      peer.animT += dt;
+      asm.root.position.copy(peer.pos);
+      asm.root.rotation.set(0, peer.facing, 0);
+      asm.root.updateMatrixWorld(true);
+      for (const inst of asm.instances) poseFrame(inst, dt, peer.animT);
+    }
+  };
+
+  // ---- Emote (duduk, joget, serang…)
+  let emote: { name: string; until: number } | null = null;
+
+  // ---- Zona & area
+  let zone: ZoneId | null = null;
+  let area = "";
+  const checkZones = () => {
+    let next: ZoneId | null = null;
+    for (const z of ZONES) {
+      if ((player.pos.x - z.x) ** 2 + (player.pos.z - z.z) ** 2 < z.r * z.r) {
+        next = z.id;
+        break;
+      }
+    }
+    if (next !== zone) {
+      zone = next;
+      options.onZone?.(zone);
+    }
+    const d = Math.hypot(player.pos.x - PLAZA.x, player.pos.z - PLAZA.y);
+    const nextArea = d < SAFE_R ? "Campfire Plaza · Zona Aman" : "Padang KINFOLK";
+    if (nextArea !== area) {
+      area = nextArea;
+      options.onArea?.(area);
+    }
+  };
 
   loadAssets((p) => {
     progressWorld = p;
@@ -1321,14 +1676,20 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
       scene.add(mesh);
       report();
     });
-  loadModel(modelOf(config.character).file, (p) => {
-    progressChar = p;
-    report();
-  })
-    .then((source) => {
-      if (!active) return;
-      asm = buildAssembly(source, config.character);
-      applyFinish(asm, config.finish, GLOW[config.glow]);
+  let lookToken = 0;
+  const loadPlayer = (cfg: CharacterConfig, first: boolean) => {
+    const token = ++lookToken;
+    return loadCharacter(cfg, (p) => {
+      if (!first) return;
+      progressChar = p;
+      report();
+    }).then((source) => {
+      if (!active || token !== lookToken) return;
+      if (asm) {
+        scene.remove(asm.root);
+        releaseAssembly(asm);
+      }
+      asm = buildAssembly(source, lookKey(cfg));
       asm.root.rotation.order = "YXZ";
       asm.root.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) {
@@ -1341,23 +1702,129 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
       scene.add(asm.root);
       progressChar = 1;
       report();
-    })
-    .catch(() => {
-      options.onLoading?.(null);
-      options.onError?.();
     });
+  };
+  loadPlayer(config, true).catch(() => {
+    options.onLoading?.(null);
+    options.onError?.();
+  });
   loadMocap().then(() => {
     player.anim = "";
   });
+
+  // ---- Arena battle (adegan 3D di depan portal)
+  const arena = createArena({
+    scene,
+    loader: new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
+    heightAt: (x, z) => heightAt(field, x, z),
+    canvasTexture,
+    low,
+    safe: { x: PLAZA.x, z: PLAZA.y, r: SAFE_R },
+    obstacles,
+    fixedCamps: [
+      { id: "skel_warrior", x: FORT.x, z: FORT.z, n: 1 },
+      { id: "skel_minion", x: FORT.x - 4, z: FORT.z - 3, n: 4 },
+      { id: "skel_mage", x: FORT.x + 4.5, z: FORT.z - 4, n: 2 },
+      { id: "skel_rogue", x: FORT.x, z: FORT.z + 13, n: 2 },
+      { id: "boar", x: HAMLET.x + 16, z: HAMLET.z - 8, n: 2 },
+      { id: "wolf", x: HAMLET.x - 10, z: HAMLET.z + 18, n: 3 },
+    ],
+    avoid: [
+      { x: FORT.x, z: FORT.z, r: 22 },
+      { x: HAMLET.x, z: HAMLET.z, r: 18 },
+    ],
+    playR: PLAY_R,
+    blocked: (x, z) => Math.hypot(x, z) > PLAY_R - 2 || (lakeMask(x, z) > 0.5 && heightAt(field, x, z) < WATER - 0.4),
+    duration: mocapDuration,
+    playerTop: () => asm?.topY ?? 1.8,
+    backflip: () => {
+      player.vy = 7.2;
+      player.grounded = false;
+      player.jumps = 2;
+      player.flipping = true;
+      player.flip = 0;
+    },
+    leap: () => {
+      player.vy = 8.6;
+      player.grounded = false;
+      player.jumps = 2;
+    },
+    respawn: () => {
+      const x = SPAWN_POINT.x;
+      const z = SPAWN_POINT.y;
+      player.pos.set(x, heightAt(field, x, z), z);
+      player.vel.set(0, 0, 0);
+      player.facing = Math.PI;
+      player.anim = "";
+    },
+  });
+  let arenaSeq = -1;
+  let shoulder = 0;
+  // Senjata di tangan sesuai gaya bertarung (hanya saat pertarungan aktif).
+  let weapon: Weapon | null = null;
+  let weaponFor: { asm: Assembly | null; style: CombatStyle | null; gear: string } = { asm: null, style: null, gear: "" };
+  // Gear tubuh (helm, armor, sarung tangan, aksesori, sub-weapon) — selalu tampil, juga di plaza.
+  let gearLook: GearLook | null = null;
+  let dress: GearDress | null = null;
+  let dressFor: { asm: Assembly | null; gear: string } = { asm: null, gear: "" };
+  // Model baru: tunggu animasi berjalan sebentar supaya gear diukur dari pose berdiri, bukan pose awal.
+  let asmSeen: Assembly | null = null;
+  let asmSeenAt = 0;
+  const syncDress = (t: number) => {
+    const k = gearLookKey(gearLook);
+    if (dressFor.asm === asm && dressFor.gear === k) return;
+    if (asm !== asmSeen) {
+      asmSeen = asm;
+      asmSeenAt = t;
+    }
+    if (asm && t - asmSeenAt < 0.4) return;
+    dress?.dispose();
+    dress = asm ? dressGear(asm.instances[0].model, gearLook) : null;
+    dressFor = { asm, gear: k };
+  };
+  const syncWeapon = () => {
+    const want = arena.enabled && asm ? arena.style : null;
+    const k = gearLookKey(gearLook);
+    if (weaponFor.asm === asm && weaponFor.style === want && weaponFor.gear === k) return;
+    weapon?.dispose();
+    weapon = want && asm ? styleWeapon(equipWeapon(asm.instances[0].model, want), gearLook?.weapon) : null;
+    weaponFor = { asm, style: want, gear: k };
+  };
+  // Aura senjata utama (plaza & lapangan).
+  const aura = createWeaponAura(scene, low);
+  const auraHand = new THREE.Vector3();
+  const combatMove = new THREE.Vector3();
+  const baseExposure = renderer.toneMappingExposure;
 
   // ---- Input
   const keys = new Set<string>();
   let touchMove = new THREE.Vector2();
   let firstPerson = false;
   let jumpQueued = false;
-  const cam = { yaw: 0, pitch: 0.16, dist: 4, target: new THREE.Vector3(SPAWN.x, 2, SPAWN.y) };
+  const cam = { yaw: 0, pitch: 0.3, dist: 6, target: new THREE.Vector3(SPAWN_POINT.x, 2, SPAWN_POINT.y) };
+  let controls = true;
   const onKey = (e: KeyboardEvent, down: boolean) => {
     const k = e.code;
+    // Sedang mengetik (chat, form) atau panel terbuka → keyboard bukan untuk karakter.
+    const el = e.target as HTMLElement | null;
+    if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+    if (!controls) {
+      keys.clear();
+      return;
+    }
+    // E = interaksi di dekat bangunan, selain itu Skill 01. R = Skill 02, Q = Ultimate, F = dodge. Shift tetap lari.
+    if (down && !e.repeat) {
+      if (k === "KeyE" && zone) {
+        options.onInteract?.(zone);
+        return;
+      }
+      if (arena.enabled) {
+        if (k === "KeyE") return arena.combat.input("skill");
+        if (k === "KeyR") return arena.combat.input("skill2");
+        if (k === "KeyQ") return arena.combat.input("ult");
+        if (k === "KeyF") return arena.combat.input("dash");
+      }
+    }
     if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "ShiftLeft", "ShiftRight"].includes(k)) e.preventDefault();
     if (down) {
       if (k === "Space" && !e.repeat) jumpQueued = true;
@@ -1372,29 +1839,92 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
     cam.yaw -= dx * 0.0026;
     cam.pitch = THREE.MathUtils.clamp(cam.pitch + dy * 0.0022, -0.45, 1.1);
   };
+  // Mouse selalu tampil (tanpa pointer lock): seret = putar kamera, klik (tanpa geser) = serang,
+  // klik kanan = dodge. Serangan jarak jauh membidik ke arah kursor.
   let dragging = false;
-  const onMouseMove = (e: MouseEvent) => {
-    if (document.pointerLockElement === canvas || dragging) look(e.movementX, e.movementY);
+  let dragMoved = 0;
+  const cursor = new THREE.Vector2();
+  let cursorIn = false;
+  const aimRay = new THREE.Raycaster();
+  const centerNdc = new THREE.Vector2(0, 0);
+  // Ngeker (Ranger): tahan klik kiri = tarik busur + kamera zoom ke bahu, lepas = panah meluncur.
+  let aimHold = false;
+  let aimZoom = 0;
+  const reticle = document.createElement("div");
+  reticle.style.cssText = "position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;pointer-events:none;opacity:0;transition:opacity .12s;z-index:5";
+  reticle.innerHTML =
+    '<svg viewBox="0 0 46 46" width="46" height="46" style="overflow:visible">' +
+    '<circle data-r="ring" cx="23" cy="23" r="20" fill="none" stroke="#fff" stroke-width="1.6" stroke-opacity=".85"/>' +
+    '<circle cx="23" cy="23" r="2" fill="#fff"/>' +
+    '<path d="M23 0v7M23 39v7M0 23h7M39 23h7" stroke="#fff" stroke-width="1.6" stroke-opacity=".7"/></svg>';
+  const reticleRing = reticle.querySelector<SVGCircleElement>("[data-r=ring]");
+  const host = canvas.parentElement;
+  if (host) {
+    if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    host.appendChild(reticle);
+  }
+  const endAim = () => {
+    aimHold = false;
+    reticle.style.opacity = "0";
+    canvas.style.cursor = "";
   };
+  const onMouseMove = (e: MouseEvent) => {
+    if (!dragging) return;
+    // Saat ngeker, geser mouse = membidik (lebih halus karena kamera zoom).
+    const k = aimHold ? 0.55 : 1;
+    look(e.movementX * k, e.movementY * k);
+    if (aimHold) return;
+    dragMoved += Math.abs(e.movementX) + Math.abs(e.movementY);
+    if (dragMoved > 6) canvas.style.cursor = "grabbing";
+  };
+  const onHover = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    const r = canvas.getBoundingClientRect();
+    cursor.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    cursorIn = true;
+  };
+  const onLeave = () => (cursorIn = false);
   const onDown = (e: PointerEvent) => {
     if (e.pointerType !== "mouse") return;
-    if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
-    dragging = true;
+    if (e.button === 2 && arena.enabled && controls) arena.combat.input("dash");
+    if (e.button === 0 || e.button === 1) {
+      dragging = true;
+      dragMoved = 0;
+    }
+    if (e.button === 0 && arena.enabled && controls && !firstPerson && arena.bowDraw()) {
+      aimHold = true;
+      canvas.style.cursor = "none";
+    }
   };
-  const onUp = () => (dragging = false);
+  const onContext = (e: Event) => {
+    if (arena.enabled) e.preventDefault();
+  };
+  const onUp = (e: PointerEvent) => {
+    if (aimHold && e.button === 0) {
+      dragging = false;
+      endAim();
+      arena.bowRelease();
+      return;
+    }
+    if (!dragging) return;
+    dragging = false;
+    canvas.style.cursor = "";
+    if (e.button === 0 && dragMoved <= 6 && e.target === canvas && arena.enabled && controls) arena.combat.input("attack");
+  };
   const onWheel = (e: WheelEvent) => {
     e.preventDefault();
-    cam.dist = THREE.MathUtils.clamp(cam.dist * (1 + Math.sign(e.deltaY) * 0.1), 2, 10);
+    cam.dist = THREE.MathUtils.clamp(cam.dist * (1 + Math.sign(e.deltaY) * 0.1), 2.5, 12);
   };
-  const onLockChange = () => options.onLock?.(document.pointerLockElement === canvas);
   window.addEventListener("keydown", keyDown);
   window.addEventListener("keyup", keyUp);
   window.addEventListener("blur", blur);
   window.addEventListener("mousemove", onMouseMove);
   window.addEventListener("pointerup", onUp);
   canvas.addEventListener("pointerdown", onDown);
+  canvas.addEventListener("pointermove", onHover);
+  canvas.addEventListener("pointerleave", onLeave);
+  canvas.addEventListener("contextmenu", onContext);
   canvas.addEventListener("wheel", onWheel, { passive: false });
-  document.addEventListener("pointerlockchange", onLockChange);
 
   const resize = () => {
     const w = canvas.clientWidth || 1;
@@ -1452,6 +1982,7 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
 
   const step = (dt: number, t: number) => {
     time.value = t;
+    if (arena.engaged) firstPerson = false;
     fwd.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
     right.set(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
     let ix = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
@@ -1466,11 +1997,20 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
     move.copy(right).multiplyScalar(ix).addScaledVector(fwd, iy);
     if (move.lengthSq() > 1e-6) move.normalize();
     // Jalan biasa; Shift (atau joystick didorong penuh) = lari ninja.
+    // Bertarung: selalu lari ringan (Shift dipakai untuk dodge), melambat saat menyerang.
+    // Bertarung: jalan otomatis jadi lari ringan; Shift tetap lari cepat.
+    const fighting = arena.engaged;
     const run = touching ? mag > 0.9 : keys.has("ShiftLeft") || keys.has("ShiftRight");
-    const speed = (run ? 8.2 : 2.1) * (touching ? Math.max(mag, 0.5) : mag);
+    const speed = (run ? 8.2 : fighting ? 5 : 2.1) * arena.moveScale * (touching ? Math.max(mag, 0.5) : mag);
     desired.copy(move).multiplyScalar(speed);
-    player.vel.lerp(desired, 1 - Math.exp(-dt * (player.grounded ? 9 : 2.5)));
+    player.vel.lerp(desired, 1 - Math.exp(-dt * (player.grounded ? (fighting ? 14 : 9) : 2.5)));
     tryMove(player.vel.x * dt, player.vel.z * dt);
+    if (arena.enabled) {
+      // Dash / maju saat menebas / salto mundur.
+      const d = arena.displacement(dt);
+      if (d.lengthSq() > 0) tryMove(d.x, d.y);
+      combatMove.copy(move).multiplyScalar(mag);
+    }
     const flat = Math.hypot(player.vel.x, player.vel.z);
     if (flat > 0.3) {
       const target = Math.atan2(player.vel.x, player.vel.z);
@@ -1514,14 +2054,47 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
       }
     }
 
+    if (!arena.enabled) combatMove.set(0, 0, 0);
+    arena.update(dt, t, { pos: player.pos, facing: player.facing, move: combatMove });
+    if (arena.enabled && (arena.engaged || arena.anim)) {
+      emote = null;
+      // Lock-on: putar cepat menghadap musuh saat menyerang.
+      const fa = arena.faceAngle;
+      if (fa !== null) {
+        let diff = fa - player.facing;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        player.facing += diff * (1 - Math.exp(-dt * 28));
+      }
+    }
+
     if (asm) {
       let rate = 1;
-      if (!player.grounded) setAnim("jump", 0.15);
-      else if (flat < 0.35) setAnim("idle", 0.3);
-      else {
-        const anim = flat < 3 ? "walk" : flat < 5.6 ? "jog" : "sprint";
-        setAnim(anim, 0.22);
-        rate = THREE.MathUtils.clamp(flat / ANIM_SPEED[anim], 0.6, 1.5);
+      // Menembak / merapal sambil jalan: kaki tetap melangkah, gerakan tembak cukup di badan atas (overlay).
+      const strafeShot = arena.enabled && arena.anim === "cast" && arena.style !== "melee" && player.grounded && flat > 0.35;
+      if (arena.enabled && arena.anim && !strafeShot) {
+        // Animasi aksi (tebas, tembak, rapal, dodge, terpental…). Nomor urut baru = mulai ulang walau namanya sama.
+        if (arena.animSeq !== arenaSeq) {
+          arenaSeq = arena.animSeq;
+          player.anim = "";
+        }
+        setAnim(arena.anim, 0.1);
+      } else if (arena.engaged || strafeShot) {
+        arenaSeq = arena.animSeq;
+        if (!player.grounded) setAnim("jump", 0.15);
+        else if (flat < 0.35) setAnim(arena.idleAnim, 0.2);
+        else {
+          setAnim("jog", 0.15);
+          rate = THREE.MathUtils.clamp(flat / ANIM_SPEED.jog, 0.7, 1.5);
+        }
+      } else {
+        if (emote && (flat > 0.35 || !player.grounded || (emote.until && performance.now() > emote.until))) emote = null;
+        if (!player.grounded) setAnim("jump", 0.15);
+        else if (flat < 0.35) setAnim(emote?.name ?? "idle", 0.3);
+        else {
+          const anim = flat < 3 ? "walk" : flat < 5.6 ? "jog" : "sprint";
+          setAnim(anim, 0.22);
+          rate = THREE.MathUtils.clamp(flat / ANIM_SPEED[anim], 0.6, 1.5);
+        }
       }
       player.animT += dt * rate;
       // Backflip: putar ke belakang 360° di sekitar pinggang (eased).
@@ -1538,16 +2111,54 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
       const ninjaTarget = player.grounded && run && flat > 5.6 ? 1 : 0;
       player.ninja += (ninjaTarget - player.ninja) * (1 - Math.exp(-dt * 8));
       ninjaRun(asm, player.ninja);
+      // Ranger: angkat busur & tarik tali saat menembak (atau membidik dengan mouse saat bertarung).
+      const drawing = arena.enabled && arena.style === "ranged" && !arena.down && (arena.anim === "cast" || arena.drawCharge >= 0);
+      player.bow += ((drawing ? 1 : 0) - player.bow) * (1 - Math.exp(-dt * 14));
+      bowPose(asm, player.bow, Math.asin(THREE.MathUtils.clamp(look3.y, -1, 1)));
+      // Arcanist merapal sambil jalan: tangan tongkat terangkat ke depan.
+      const casting = strafeShot && arena.style === "mage";
+      player.cast += ((casting ? 1 : 0) - player.cast) * (1 - Math.exp(-dt * 16));
+      castPose(asm, player.cast);
       asm.root.visible = !firstPerson;
+      syncDress(t);
+      dress?.update(t);
+      syncWeapon();
+      weapon?.update(t, player.bow);
     }
-    tag.position.set(player.pos.x, player.pos.y + (asm?.topY ?? 1.8) + 0.32, player.pos.z);
-    tag.visible = !!name && !firstPerson;
+    tag.position.set(player.pos.x, player.pos.y + (asm?.topY ?? 1.8) + 0.2, player.pos.z);
+    // Titik tangan: senjata di tangan (saat bertarung) atau kira-kira tangan kanan.
+    if (weapon) weapon.obj.getWorldPosition(auraHand);
+    else auraHand.set(player.pos.x - Math.cos(player.facing) * 0.32, player.pos.y + 0.85, player.pos.z + Math.sin(player.facing) * 0.32);
+    aura.update(dt, t, player.pos, auraHand, !!asm && !firstPerson);
+    // Saat ngeker nameplate sendiri disembunyikan supaya tidak menutupi bidikan.
+    tag.visible = !!name && !firstPerson && aimZoom < 0.25;
+    nameLabel.animate(t);
+    placeBubble("me", player.pos.x, player.pos.y + (asm?.topY ?? 1.8) + 0.2, player.pos.z);
+    checkZones();
+    stepPeers(dt);
+    plaza.update(dt, t);
 
     // Kamera orang ketiga di belakang bahu kanan.
     const pitch = cam.pitch;
     look3.set(-Math.sin(cam.yaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(cam.yaw) * Math.cos(pitch));
-    goal.set(player.pos.x, player.pos.y + (firstPerson ? 1.62 : 1.5), player.pos.z);
-    if (!firstPerson) goal.addScaledVector(right, 0.55);
+    // Bertarung: kamera sedikit ke kanan (kamera bahu) supaya karakter tidak menutupi bidikan.
+    const aiming = arena.enabled && arena.engaged && !firstPerson;
+    shoulder += ((aiming ? 1 : 0) - shoulder) * (1 - Math.exp(-dt * 6));
+    // Ngeker: busur ditarik → kamera mendekat ke bahu kanan & FOV menyempit (zoom).
+    const charge = arena.enabled ? arena.drawCharge : -1;
+    if (aimHold && charge < 0) endAim(); // dibatalkan (pingsan, ganti gaya)
+    const zoomGoal = charge >= 0 && !firstPerson ? 1 : 0;
+    aimZoom += (zoomGoal - aimZoom) * (1 - Math.exp(-dt * (zoomGoal ? 9 : 7)));
+    if (charge >= 0) {
+      reticle.style.opacity = "1";
+      // Lingkaran mengecil saat tarikan penuh, jadi emas saat siap.
+      reticleRing?.setAttribute("r", String(20 - charge * 11));
+      reticleRing?.setAttribute("stroke", charge >= 1 ? "#fcd34d" : "#ffffff");
+    }
+    // Normal: karakter di tengah-bawah layar, kamera agak tinggi & jauh di belakang.
+    goal.set(player.pos.x, player.pos.y + (firstPerson ? 1.62 : 1.75 - aimZoom * 0.1), player.pos.z);
+    // Ngeker: karakter di sepertiga kiri layar (badan atas terlihat), crosshair di tengah.
+    if (!firstPerson) goal.addScaledVector(right, shoulder * 0.3 * (1 - aimZoom) + aimZoom * 0.42);
     const kx = 1 - Math.exp(-dt * 14);
     const ky = 1 - Math.exp(-dt * 7);
     cam.target.x += (goal.x - cam.target.x) * kx;
@@ -1556,13 +2167,30 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
     if (firstPerson) cam.target.copy(goal).addScaledVector(fwd, 0.15);
     // Saat lari, kamera sedikit mundur & FOV melebar (terasa cepat).
     const runFx = player.ninja;
-    camera.fov += (58 + runFx * 8 - camera.fov) * (1 - Math.exp(-dt * 4));
+    const fovGoal = THREE.MathUtils.lerp(58 + runFx * 8, 46 - Math.max(0, charge) * 6, aimZoom);
+    camera.fov += (fovGoal - camera.fov) * (1 - Math.exp(-dt * (aimZoom > 0.01 ? 10 : 4)));
     camera.updateProjectionMatrix();
-    const dist = firstPerson ? 0.01 : cam.dist + runFx * 0.6;
+    const dist = firstPerson ? 0.01 : THREE.MathUtils.lerp(cam.dist + runFx * 0.6, 3.3, aimZoom);
     camera.position.copy(cam.target).addScaledVector(look3, -dist);
     const floor = heightAt(field, camera.position.x, camera.position.z) + 0.35;
     if (camera.position.y < floor) camera.position.y = floor;
     camera.lookAt(camera.position.clone().add(look3));
+    // Garis bidik: dari kamera melewati kursor mouse (serangan jarak jauh & ultimate mengarah ke sana).
+    if (arena.enabled && !firstPerson && (cursorIn || aimHold)) {
+      camera.updateMatrixWorld();
+      // Ngeker: bidik ke tengah layar (crosshair); selain itu ke kursor.
+      aimRay.setFromCamera(aimHold ? centerNdc : cursor, camera);
+      arena.setAim(aimRay.ray.origin, aimRay.ray.direction);
+    } else arena.setAim(null);
+    // Getar kamera saat serangan mendarat.
+    if (arena.shake > 0.002) {
+      const a = arena.shake * 0.12;
+      camera.position.x += (Math.random() - 0.5) * a;
+      camera.position.y += (Math.random() - 0.5) * a;
+      camera.position.z += (Math.random() - 0.5) * a * 0.5;
+    }
+    // Ledakan skill: lingkungan gelap sejenak.
+    renderer.toneMappingExposure = baseExposure * (1 - 0.45 * arena.darken);
 
     cullProps();
     for (const m of fieldMats) {
@@ -1611,11 +2239,91 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
     // Frame pertama bisa memberi delta negatif (jam rAF vs performance.now) — kunci ke 0..0,05.
     const dt = THREE.MathUtils.clamp(raw, 0, 0.05);
     step(dt, timer.getElapsed());
+    if (mapWaiters.length && ready) snapshotMap();
     renderer.render(scene, camera);
+  };
+
+  // ---- Peta dunia: satu kali render dari atas (ortografis, tanpa kabut & label), lalu disimpan.
+  let mapUrl: string | null = null;
+  let mapWaiters: ((url: string | null) => void)[] = [];
+  const snapshotMap = () => {
+    const S = 1024;
+    const R = MAP_RADIUS;
+    const cam = new THREE.OrthographicCamera(-R, R, R, -R, 1, 900);
+    cam.position.set(0, 400, 0);
+    cam.up.set(0, 0, -1);
+    cam.lookAt(0, 0, 0);
+    const hidden: THREE.Object3D[] = [];
+    scene.traverse((o) => {
+      if (o.visible && ((o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints)) {
+        o.visible = false;
+        hidden.push(o);
+      }
+    });
+    if (asm && asm.root.visible) {
+      asm.root.visible = false;
+      hidden.push(asm.root);
+    }
+    const fog = scene.fog as THREE.FogExp2 | null;
+    const density = fog?.density ?? 0;
+    if (fog) fog.density = 0;
+    const prevRatio = renderer.getPixelRatio();
+    const size = renderer.getSize(new THREE.Vector2());
+    let url: string | null = null;
+    try {
+      renderer.setPixelRatio(1);
+      renderer.setSize(S, S, false);
+      renderer.render(scene, cam);
+      url = canvas.toDataURL("image/jpeg", 0.86);
+    } catch {
+      url = null;
+    }
+    renderer.setPixelRatio(prevRatio);
+    renderer.setSize(size.x, size.y, false);
+    if (fog) fog.density = density;
+    for (const o of hidden) o.visible = true;
+    mapUrl = url;
+    const w = mapWaiters;
+    mapWaiters = [];
+    w.forEach((fn) => fn(url));
   };
   loop();
 
   return {
+    getPose() {
+      return { x: +player.pos.x.toFixed(2), y: +player.pos.y.toFixed(2), z: +player.pos.z.toFixed(2), f: +player.facing.toFixed(2), a: player.anim || "idle" };
+    },
+    upsertPeer,
+    removePeer,
+    bubble: setBubble,
+    emote(nameArg, once) {
+      if (!nameArg) {
+        emote = null;
+        return;
+      }
+      const dur = once ? mocapDuration(nameArg) : 0;
+      emote = { name: nameArg, until: once ? performance.now() + Math.max(0.4, dur) * 1000 : 0 };
+      player.anim = "";
+    },
+    setLook(cfg) {
+      void loadPlayer(cfg, false).catch(() => undefined);
+    },
+    setLevel(level) {
+      nameLabel.setLevel(level);
+    },
+    setAura(theme) {
+      aura.set(theme);
+    },
+    setGear(gear) {
+      gearLook = gear;
+    },
+    setControls(enabled) {
+      controls = enabled;
+      if (!enabled) {
+        keys.clear();
+        touchMove = new THREE.Vector2();
+      }
+    },
     setMove(x, y) {
       touchMove = new THREE.Vector2(x, y);
     },
@@ -1625,6 +2333,26 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
     },
     toggleView() {
       firstPerson = !firstPerson;
+    },
+    combat: arena.combat,
+    mapImage() {
+      if (mapUrl) return Promise.resolve(mapUrl);
+      return new Promise((resolve) => mapWaiters.push(resolve));
+    },
+    mapState() {
+      return {
+        radius: MAP_RADIUS,
+        player: { x: player.pos.x, z: player.pos.z, facing: player.facing },
+        peers: [...peers.values()].map((p) => ({ x: p.pos.x, z: p.pos.z, name: p.state.name })),
+        foes: arena.combat.foeDots(),
+        landmarks: MAP_LANDMARKS,
+        playRadius: PLAY_R,
+      };
+    },
+    teleport(x, z, facing) {
+      player.pos.set(x, heightAt(field, x, z), z);
+      player.vel.set(0, 0, 0);
+      if (facing !== undefined) player.facing = facing;
     },
     dispose() {
       active = false;
@@ -1636,14 +2364,24 @@ export function createWorld(canvas: HTMLCanvasElement, config: CharacterConfig, 
       window.removeEventListener("blur", blur);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("pointerup", onUp);
+      reticle.remove();
       canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("contextmenu", onContext);
       canvas.removeEventListener("wheel", onWheel);
-      document.removeEventListener("pointerlockchange", onLockChange);
-      if (document.pointerLockElement === canvas) document.exitPointerLock();
+      canvas.removeEventListener("pointermove", onHover);
+      canvas.removeEventListener("pointerleave", onLeave);
       if (asm) {
         scene.remove(asm.root);
         releaseAssembly(asm);
       }
+      for (const id of [...peers.keys()]) removePeer(id);
+      for (const b of bubbles.values()) b.label.dispose();
+      plaza.dispose();
+      structures.dispose();
+      weapon?.dispose();
+      dress?.dispose();
+      aura.dispose();
+      arena.dispose();
       disposeObject(scene);
       for (const m of groundMats) m.dispose();
       fieldTex.dispose();

@@ -2,6 +2,7 @@
 
 import { motion, useMotionValue, useSpring } from "framer-motion";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
 
 /** Aktif hanya untuk mouse/trackpad dan bila pengguna tidak memilih "reduce motion". */
 const QUERY = "(pointer: fine) and (prefers-reduced-motion: no-preference)";
@@ -24,11 +25,14 @@ const TRAIL_DISTANCE = 16;
  * memercikkan kilau saat diklik.
  */
 export default function CustomCursor() {
-  const enabled = useSyncExternalStore(
+  const pathname = usePathname();
+  const fine = useSyncExternalStore(
     subscribe,
     () => window.matchMedia(QUERY).matches,
     () => false,
   );
+  // Halaman game (/karakter…) memakai kursor sarung tangan sendiri (GauntletCursor).
+  const enabled = fine && !pathname?.startsWith("/karakter");
 
   const x = useMotionValue(-100);
   const y = useMotionValue(-100);

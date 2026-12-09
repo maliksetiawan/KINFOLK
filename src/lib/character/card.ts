@@ -2,7 +2,8 @@
  * Kartu karakter siap download (1080×1350, pas untuk feed/story):
  * latar suasana + nama raksasa tipis di belakang karakter + identitas KINFOLK.
  */
-import { groups, labelOf, sceneBackgrounds, type CharacterConfig } from "./config";
+import { getLevelTitle, groups, labelOf, looksLabel, MAX_LEVEL, sceneBackgrounds, statsAtLevel, statsOf, type CharacterConfig } from "./config";
+import { drawCrown, drawTitleBadge } from "./titleCanvas";
 
 export const CARD_WIDTH = 1080;
 export const CARD_HEIGHT = 1350;
@@ -33,7 +34,8 @@ function spacedText(ctx: CanvasRenderingContext2D, text: string, x: number, y: n
   }
 }
 
-export async function renderCard(characterPng: string, config: CharacterConfig, view: "portrait" | "full"): Promise<Blob> {
+/** progress = level karakter akun (null untuk kartu tanpa akun → tanpa gelar). */
+export async function renderCard(characterPng: string, config: CharacterConfig, view: "portrait" | "full", progress: { level: number } | null = null): Promise<Blob> {
   const W = CARD_WIDTH;
   const H = CARD_HEIGHT;
   const canvas = document.createElement("canvas");
@@ -80,10 +82,25 @@ export async function renderCard(characterPng: string, config: CharacterConfig, 
   ctx.fillStyle = shade;
   ctx.fillRect(0, H * 0.7, W, H * 0.3);
 
-  // Bingkai tipis
-  ctx.strokeStyle = bg.light ? "rgba(11,15,26,0.25)" : "rgba(255,255,255,0.25)";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(36, 36, W - 72, H - 72);
+  // Bingkai tipis — berwarna tier gelar bila ada level.
+  const tier = progress ? getLevelTitle(progress.level) : null;
+  if (tier && tier.tier > 1) {
+    ctx.save();
+    if (tier.gradient) {
+      const fg = ctx.createLinearGradient(36, 36, W - 36, H - 36);
+      tier.gradient.forEach((c, i) => fg.addColorStop(i / (tier.gradient!.length - 1), c));
+      ctx.strokeStyle = fg;
+    } else ctx.strokeStyle = tier.color;
+    ctx.shadowColor = tier.glowColor ?? "transparent";
+    ctx.shadowBlur = tier.glowBlur * 1.5;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(36, 36, W - 72, H - 72);
+    ctx.restore();
+  } else {
+    ctx.strokeStyle = bg.light ? "rgba(11,15,26,0.25)" : "rgba(255,255,255,0.25)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(36, 36, W - 72, H - 72);
+  }
 
   // Kepala kartu
   ctx.fillStyle = ink;
@@ -99,14 +116,42 @@ export async function renderCard(characterPng: string, config: CharacterConfig, 
   ctx.fillStyle = soft;
   ctx.font = `500 20px ${sans}`;
   spacedText(ctx, `THE KINFOLK · ${group.toUpperCase()}`, 72, H - 190, 4);
+  if (progress && tier) {
+    // Badge gelar (rata kiri, di atas nama) + level.
+    ctx.font = `700 22px ${sans}`;
+    const lvText = progress.level >= MAX_LEVEL ? `LV. ${progress.level} · MAX` : `LV. ${progress.level}`;
+    ctx.save();
+    const lvW = ctx.measureText(lvText).width;
+    ctx.fillStyle = tier.color;
+    ctx.textAlign = "left";
+    ctx.fillText(lvText, 72, H - 236);
+    ctx.restore();
+    const probe = document.createElement("canvas").getContext("2d")!;
+    const bw = drawTitleBadge(probe, progress.level, 0, 0, 20, { family: sans });
+    drawTitleBadge(ctx, progress.level, 72 + lvW + 18 + bw / 2, H - 243, 20, { family: sans });
+  }
   ctx.fillStyle = ink;
   ctx.font = `600 64px ${display}`;
-  ctx.fillText(config.name.trim() || "Tanpa Nama", 72, H - 120, W - 144);
+  const cardName = config.name.trim() || "Tanpa Nama";
+  if (tier?.showcase) {
+    ctx.save();
+    if (tier.gradient) {
+      const ng = ctx.createLinearGradient(72, 0, 72 + Math.min(W - 144, ctx.measureText(cardName).width), 0);
+      tier.gradient.forEach((c, i) => ng.addColorStop(i / (tier.gradient!.length - 1), c));
+      ctx.fillStyle = ng;
+    } else ctx.fillStyle = "#FDE68A";
+    ctx.shadowColor = tier.glowColor ?? "transparent";
+    ctx.shadowBlur = tier.glowBlur * 1.4;
+    ctx.fillText(cardName, 72, H - 120, W - 144);
+    ctx.restore();
+  } else ctx.fillText(cardName, 72, H - 120, W - 144);
+  if (tier?.crown) drawCrown(ctx, 72 + Math.min(W - 200, ctx.measureText(cardName).width) + 34, H - 128, 40);
   ctx.fillStyle = soft;
   ctx.font = `400 20px ${sans}`;
+  const stats = progress ? statsAtLevel(config, progress.level) : statsOf(config);
   const spec = [
-    labelOf("character", config.character),
-    `Finishing ${labelOf("finish", config.finish)}`,
+    looksLabel(config),
+    `HP ${stats.hp} · ATK ${stats.atk} · SPD ${stats.spd}`,
     `Aura ${labelOf("glow", config.glow)}`,
   ].join("  ·  ");
   ctx.fillText(spec, 72, H - 80, W - 144);

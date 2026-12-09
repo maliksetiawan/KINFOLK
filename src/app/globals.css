@@ -474,3 +474,191 @@
     animation: none;
   }
 }
+
+/* Battle Arena: getaran saat kena serang. */
+@keyframes kf-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+/* ------------------------------------------------------------------ Kursor game (sarung tangan besi) */
+html.gauntlet-cursor,
+html.gauntlet-cursor * {
+  cursor: url("/cursors/gauntlet.svg") 7 6, auto;
+}
+html.gauntlet-cursor :is(a, button, summary, label, select, [role="button"], [role="tab"], [role="radio"], [role="option"], input[type="range"], input[type="checkbox"]):not(:disabled),
+html.gauntlet-cursor :is(a, button, [role="button"], [role="tab"], [role="radio"]):not(:disabled) *,
+html.gauntlet-cursor canvas[style*="pointer"] {
+  cursor: url("/cursors/gauntlet-hover.svg") 7 6, pointer !important;
+}
+html.gauntlet-cursor :is(input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="search"], textarea) {
+  cursor: text;
+}
+html.gauntlet-cursor.is-pressing,
+html.gauntlet-cursor.is-pressing *,
+html.gauntlet-cursor canvas[style*="grab"] {
+  cursor: url("/cursors/gauntlet-press.svg") 7 6, pointer !important;
+}
+
+/* Gelar level "Kinfolk Mythic": gradien teks/bar yang mengalir. */
+@keyframes level-title-shimmer {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 200% 50%;
+  }
+}
+.level-title-shimmer {
+  animation: level-title-shimmer 3s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .level-title-shimmer {
+    animation: none;
+  }
+}
+
+/* Notifikasi LEVEL UP! */
+@keyframes level-up-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.85);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1.06);
+  }
+  20% {
+    transform: scale(1);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(1);
+  }
+}
+.level-up-pop {
+  animation: level-up-pop 3.6s ease-out forwards;
+}
+
+/* ------------------------------------------------------------------ Menu profil karakter (gaya dark-fantasy) */
+.arise-bg {
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 60%, rgba(56, 120, 255, 0.18), transparent 70%),
+    radial-gradient(ellipse 40% 40% at 85% 10%, rgba(168, 85, 247, 0.12), transparent 70%),
+    linear-gradient(180deg, #05070f 0%, #070b18 55%, #03050b 100%);
+}
+.arise-bg::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(125, 175, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(125, 175, 255, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, #000 30%, transparent 85%);
+}
+.arise-panel {
+  position: relative;
+  border: 1px solid rgba(125, 175, 255, 0.2);
+  background: linear-gradient(160deg, rgba(14, 22, 44, 0.88), rgba(6, 10, 22, 0.92));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 40px rgba(0, 0, 0, 0.45);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+.arise-btn {
+  border-width: 1px;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+.arise-slot {
+  border: 1px solid rgba(125, 175, 255, 0.3);
+  background: linear-gradient(145deg, rgba(30, 45, 80, 0.8), rgba(8, 12, 26, 0.95));
+  border-radius: 4px;
+}
+.arise-hex {
+  clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+}
+.arise-power {
+  background: linear-gradient(180deg, #fff7d6 0%, #fcd34d 55%, #d97706 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.35));
+}
+.arise-floor {
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(125, 211, 252, 0.35), rgba(56, 120, 255, 0.12) 45%, transparent 70%);
+  box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.25);
+}
+@keyframes arise-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7), 0 0 14px rgba(56, 189, 248, 0.6); }
+  50% { box-shadow: 0 0 0 10px rgba(56, 189, 248, 0), 0 0 26px rgba(125, 211, 252, 0.9); }
+}
+.arise-pulse { animation: arise-pulse 1.6s ease-in-out infinite; }
+@keyframes arise-badge {
+  0%, 100% { box-shadow: 0 0 6px rgba(244, 63, 94, 0.8); }
+  50% { box-shadow: 0 0 14px rgba(244, 63, 94, 1); }
+}
+.arise-badge { animation: arise-badge 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .arise-pulse, .arise-badge { animation: none; }
+}
+
+/* ------------------------------------------------------------------ Layar pemuatan dunia RPG */
+@keyframes loading-kenburns {
+  from { transform: scale(1); }
+  to { transform: scale(1.05); }
+}
+.loading-kenburns {
+  animation: loading-kenburns 18s ease-out forwards;
+  transform-origin: 45% 40%;
+  will-change: transform;
+}
+@keyframes loading-shimmer {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.9; }
+}
+.loading-shimmer { animation: loading-shimmer 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .loading-kenburns, .loading-shimmer { animation: none; }
+}
+
+/* Skill Tree: node siap dibuka berdenyut */
+@keyframes skill-node-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--node, #7dd3fc) 55%, transparent), inset 0 0 8px color-mix(in srgb, var(--node, #7dd3fc) 25%, transparent); }
+  50% { box-shadow: 0 0 0 5px transparent, inset 0 0 16px color-mix(in srgb, var(--node, #7dd3fc) 45%, transparent); }
+}
+.skill-node-ready {
+  border-color: var(--node, #7dd3fc);
+  animation: skill-node-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skill-node-ready { animation: none; }
+}
+
+/* Popup drop gear */
+@keyframes gear-drop-in {
+  0% { opacity: 0; transform: translateY(-14px) scale(0.9); }
+  60% { opacity: 1; transform: translateY(2px) scale(1.03); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes gear-drop-out {
+  to { opacity: 0; transform: translateY(-8px); }
+}
+.gear-drop-card,
+.gear-drop-title {
+  animation: gear-drop-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both, gear-drop-out 0.5s ease-in 4.6s forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gear-drop-card, .gear-drop-title { animation: none; }
+}
