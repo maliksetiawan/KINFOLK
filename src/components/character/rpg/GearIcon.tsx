@@ -8,6 +8,7 @@ import { cn } from "@/lib/format";
 const SHEETS = {
   weapons: { url: "/items/weapons-sheet.jpg", grid: 8 },
   gear: { url: "/items/gear-sheet.jpg", grid: 4 },
+  dagger: { url: "/images/dagger.jpeg", grid: 1 },
 } as const;
 
 export function GearIcon({ sprite, className, title }: { sprite: GearDef["sprite"]; className?: string; title?: string }) {
@@ -20,8 +21,9 @@ export function GearIcon({ sprite, className, title }: { sprite: GearDef["sprite
       className={cn("block shrink-0 rounded-[3px] bg-no-repeat", className)}
       style={{
         backgroundImage: `url('${url}')`,
-        backgroundSize: `${grid * 100}% ${grid * 100}%`,
-        backgroundPosition: `${(sprite.col / (grid - 1)) * 100}% ${(sprite.row / (grid - 1)) * 100}%`,
+        // Gambar tunggal (MYTHIC): dipotong rapat ke tengah (sepasang belati).
+        backgroundSize: grid === 1 ? "auto 175%" : `${grid * 100}% ${grid * 100}%`,
+        backgroundPosition: grid === 1 ? "52% 42%" : `${(sprite.col / (grid - 1)) * 100}% ${(sprite.row / (grid - 1)) * 100}%`,
       }}
     />
   );

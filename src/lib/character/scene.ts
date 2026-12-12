@@ -11,7 +11,8 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { lookKey, type CharacterConfig } from "./config";
 import { assembleCharacter } from "./modular";
 import { equipWeapon, type Weapon } from "./weapons";
-import { dressGear, gearLookKey, styleWeapon, type GearDress, type GearLook } from "./gearVisuals";
+import { dressGear, gearLookKey, skinWeapon, styleWeapon, type GearDress, type GearLook } from "./gearVisuals";
+import { installHairSway } from "./headwear";
 import { createWeaponAura } from "./aura";
 import { weaponVfx } from "./gear";
 
@@ -412,6 +413,7 @@ function makeInstance(source: THREE.Group): Instance {
     const mat = (mesh.material as THREE.Material).clone();
     mesh.material = mat;
     originals.set(mesh, mat);
+    if (mesh.userData.sway) installHairSway(mesh);
   });
   const rig: Rig = {
     head: findBone(model, "Head"),
@@ -804,8 +806,9 @@ export function playMocap(asm: Assembly, name: string, blendTime = 0.25): boolea
       bone.position.copy(snapshot[i].p);
     });
     inst.mocap = startMocap(anim);
-    inst.from = snapshot;
-    inst.blend = 0;
+    // Tanpa transisi (blendTime 0) → langsung pose baru; jangan simpan pose awal (hindari 0/0 = NaN di poseFrame).
+    inst.from = blendTime > 0 ? snapshot : null;
+    inst.blend = blendTime > 0 ? 0 : 1;
     inst.blendTime = blendTime;
   }
   asm.root.rotation.y = yaw;
@@ -885,6 +888,64 @@ export function castPose(asm: Assembly, w: number) {
   }
 }
 
+/**
+ * Pose berenang prosedural (di atas animasi idle). Ruang badan: +Y = arah kepala, +Z = depan (setelah badan
+ * dimiringkan ±70°, +Z menghadap dasar air & −Z ke langit).
+ * - Bergerak: kayuh gaya bebas bergantian (lengan berputar di bidang Y–Z) + tendangan kaki pelan.
+ * - Diam: treading water — lengan mengayuh menyamping pelan, kaki mengayuh kecil.
+ * `phase` = fase kayuhan (radian), `moving` 0..1.
+ */
+export function swimPose(asm: Assembly, w: number, phase: number, moving: number) {
+  if (w < 0.01) return;
+  const rootQ = asm.root.getWorldQuaternion(new THREE.Quaternion());
+  const dir = new THREE.Vector3();
+  const idleDir = new THREE.Vector3();
+  for (const inst of asm.instances) {
+    const { model, rig } = inst;
+    // Kepala menengadah supaya wajah tetap di atas air saat badan mendatar.
+    _naxis.set(1, 0, 0).applyQuaternion(rootQ);
+    rotateBoneWorld(rig.head, _naxis, -0.75 * w * moving);
+    rotateBoneWorld(rig.neck, _naxis, -0.35 * w * moving);
+    for (const side of ["Left", "Right"] as const) {
+      const s = side === "Left" ? 1 : -1;
+      const off = side === "Left" ? 0 : Math.PI;
+      // Lengan: atas kepala (+Y) → tarik ke bawah (+Z) → pinggul (−Y) → kembali lewat atas air (−Z).
+      const th = phase + off;
+      dir.set(s * 0.28, Math.cos(th), Math.sin(th)).normalize();
+      // Treading: sapuan menyamping pelan di depan dada.
+      idleDir.set(s * 0.85, -0.35 + Math.sin(phase * 0.8 + off) * 0.15, 0.45 + Math.sin(phase + off) * 0.35).normalize();
+      dir.lerp(idleDir, 1 - moving).normalize();
+      const upper = findBone(model, `${side}Arm`);
+      const fore = findBone(model, `${side}ForeArm`);
+      const hand = findBone(model, `${side}Hand`);
+      const foreDir = dir.clone().add(new THREE.Vector3(0, 0, 0.35 * (1 - Math.abs(Math.cos(th))))).normalize();
+      for (const [bone, child, d] of [
+        [upper, fore, dir],
+        [fore, hand, foreDir],
+      ] as const) {
+        if (!bone || !child) continue;
+        const before = bone.quaternion.clone();
+        aimBone(model, bone, child, d.clone().applyQuaternion(rootQ));
+        bone.quaternion.copy(before.slerp(bone.quaternion, w));
+      }
+      // Kaki: tendangan naik-turun bergantian (lebih kecil saat diam).
+      const kick = Math.sin(phase * 2.2 + off) * (0.18 + 0.2 * moving);
+      const thigh = findBone(model, `${side}UpLeg`);
+      const shin = findBone(model, `${side}Leg`);
+      const foot = findBone(model, `${side}Foot`);
+      for (const [bone, child, d] of [
+        [thigh, shin, new THREE.Vector3(s * 0.12, -1, kick)],
+        [shin, foot, new THREE.Vector3(s * 0.1, -1, kick * 1.6 - 0.08)],
+      ] as const) {
+        if (!bone || !child) continue;
+        const before = bone.quaternion.clone();
+        aimBone(model, bone, child, d.normalize().applyQuaternion(rootQ));
+        bone.quaternion.copy(before.slerp(bone.quaternion, w));
+      }
+    }
+  }
+}
+
 export function ninjaRun(asm: Assembly, w: number) {
   if (w < 0.01) return;
   const rootQ = asm.root.getWorldQuaternion(new THREE.Quaternion());
@@ -906,6 +967,101 @@ export function ninjaRun(asm: Assembly, w: number) {
         const before = bone.quaternion.clone();
         aimBone(model, bone, child, dir.clone().normalize().applyQuaternion(rootQ));
         bone.quaternion.copy(before.slerp(bone.quaternion, w));
+      }
+    }
+  }
+}
+
+/**
+ * Pose terbang prosedural (di atas animasi diam), dicampur halus dengan bobot `w`:
+ * - Air Idle (fwd 0): lengan terbuka rileks di samping, kaki kanan menekuk santai, kaki kiri menjuntai lebih rendah,
+ *   ayunan napas pelan.
+ * - Maju / Boost (fwd 1): kaki lurus rapat ke belakang, lengan ditarik aerodinamis ke belakang (gaya anime),
+ *   kepala menengadah melawan condong badan. `boost` merapatkan lengan & kaki lebih jauh.
+ * - `land` 0..1: lutut mengeper saat mendarat.
+ * Arah di rangka badan: +Z depan, +X kiri, +Y atas (lihat swimPose).
+ */
+export function flyPose(asm: Assembly, w: number, fwd: number, boost: number, t: number, land = 0) {
+  if (w < 0.01 && land < 0.01) return;
+  const rootQ = asm.root.getWorldQuaternion(new THREE.Quaternion());
+  const v = new THREE.Vector3();
+  const v2 = new THREE.Vector3();
+  const breath = Math.sin(t * 1.6);
+  for (const inst of asm.instances) {
+    const { model, rig } = inst;
+    if (w >= 0.01) {
+      _naxis.set(1, 0, 0).applyQuaternion(rootQ);
+      // Badan condong ke depan → kepala menengadah supaya pandangan tetap ke depan.
+      rotateBoneWorld(rig.head, _naxis, (-0.55 * fwd - 0.2 * boost + 0.08 * (1 - fwd)) * w);
+      rotateBoneWorld(rig.neck, _naxis, -0.25 * fwd * w);
+      rotateBoneWorld(rig.spine, _naxis, (0.06 * breath * (1 - fwd) - 0.12 * fwd) * w);
+      for (const side of ["Left", "Right"] as const) {
+        const s = side === "Left" ? 1 : -1;
+        const off = side === "Left" ? 0 : 1.7;
+        // Lengan: idle terbuka ke samping-bawah (melayang), maju = disapu ke belakang di samping pinggul.
+        const sway = Math.sin(t * 1.3 + off) * 0.06;
+        const upIdle = v.set(s * 0.78, -0.62 + sway, 0.12).normalize();
+        const upFwd = v2.set(s * (0.2 - boost * 0.08), -0.55 + boost * 0.15, -0.8).normalize();
+        const upper = upIdle.clone().lerp(upFwd, fwd).normalize();
+        const foreIdle = new THREE.Vector3(s * 0.55, -0.78 + sway, 0.3).normalize();
+        const foreFwd = new THREE.Vector3(s * (0.14 - boost * 0.06), -0.45 + boost * 0.2, -0.88).normalize();
+        const fore = foreIdle.lerp(foreFwd, fwd).normalize();
+        const ua = findBone(model, `${side}Arm`);
+        const fa = findBone(model, `${side}ForeArm`);
+        const hand = findBone(model, `${side}Hand`);
+        for (const [bone, child, d] of [
+          [ua, fa, upper],
+          [fa, hand, fore],
+        ] as const) {
+          if (!bone || !child) continue;
+          const before = bone.quaternion.clone();
+          aimBone(model, bone, child, d.clone().applyQuaternion(rootQ));
+          bone.quaternion.copy(before.slerp(bone.quaternion, w));
+        }
+        // Kaki: idle kanan menekuk (lutut ke depan), kiri menjuntai; maju = lurus rapat ke belakang.
+        const bent = side === "Right";
+        const kick = Math.sin(t * 2.1 + off) * 0.05 * (1 - fwd);
+        const thighIdle = bent ? new THREE.Vector3(s * 0.1, -0.78, 0.5 + kick) : new THREE.Vector3(s * 0.06, -1, 0.08 + kick);
+        const shinIdle = bent ? new THREE.Vector3(s * 0.06, -1, -0.38) : new THREE.Vector3(s * 0.04, -1, -0.06);
+        const thighFwd = new THREE.Vector3(s * 0.03, -1, -0.22 - boost * 0.12);
+        const shinFwd = new THREE.Vector3(s * 0.02, -1, -0.3 - boost * 0.15);
+        const thigh = thighIdle.normalize().lerp(thighFwd.normalize(), fwd).normalize();
+        const shin = shinIdle.normalize().lerp(shinFwd.normalize(), fwd).normalize();
+        const ul = findBone(model, `${side}UpLeg`);
+        const ll = findBone(model, `${side}Leg`);
+        const foot = findBone(model, `${side}Foot`);
+        for (const [bone, child, d] of [
+          [ul, ll, thigh],
+          [ll, foot, shin],
+        ] as const) {
+          if (!bone || !child) continue;
+          const before = bone.quaternion.clone();
+          aimBone(model, bone, child, d.clone().applyQuaternion(rootQ));
+          bone.quaternion.copy(before.slerp(bone.quaternion, w));
+        }
+        // Telapak kaki menunjuk (pointed toes) saat terbang maju.
+        if (foot) {
+          _naxis.set(1, 0, 0).applyQuaternion(rootQ);
+          rotateBoneWorld(foot, _naxis, 0.5 * fwd * w);
+        }
+      }
+    }
+    // Mendarat: lutut mengeper (paha maju, tulang kering ke belakang) lalu kembali halus.
+    if (land >= 0.01) {
+      for (const side of ["Left", "Right"] as const) {
+        const s = side === "Left" ? 1 : -1;
+        const ul = findBone(model, `${side}UpLeg`);
+        const ll = findBone(model, `${side}Leg`);
+        const foot = findBone(model, `${side}Foot`);
+        for (const [bone, child, d] of [
+          [ul, ll, new THREE.Vector3(s * 0.08, -0.8, 0.55)],
+          [ll, foot, new THREE.Vector3(s * 0.05, -0.85, -0.5)],
+        ] as const) {
+          if (!bone || !child) continue;
+          const before = bone.quaternion.clone();
+          aimBone(model, bone, child, d.normalize().applyQuaternion(rootQ));
+          bone.quaternion.copy(before.slerp(bone.quaternion, land * 0.6));
+        }
       }
     }
   }
@@ -970,7 +1126,9 @@ export function poseFrame(inst: Instance, dt: number, t: number) {
     inst.root.rotation.y += (home - inst.root.rotation.y) * (1 - Math.exp(-dt * 4));
   }
   if (inst.from) {
-    inst.blend = Math.min(1, inst.blend + dt / inst.blendTime);
+    // Lindungi dari dt = 0 / blendTime = 0 (0/0 = NaN menempel di semua tulang → badan tak tergambar).
+    inst.blend = inst.blendTime > 0 ? Math.min(1, inst.blend + Math.max(0, dt) / inst.blendTime) : 1;
+    if (!Number.isFinite(inst.blend)) inst.blend = 1;
     const e = easeInOut(inst.blend);
     inst.base.forEach(({ bone }, i) => {
       const f = inst.from![i];
@@ -1310,7 +1468,7 @@ export function createStage(canvas: HTMLCanvasElement, initial: CharacterConfig,
       for (const inst of current.instances) {
         // Gear tubuh dulu (menyembunyikan penutup kepala lemari), lalu senjata bertema.
         dresses.push(dressGear(inst.model, gear, { lights: true }));
-        const w = styleWeapon(equipWeapon(inst.model, config.role), gear?.weapon, { lights: true });
+        const w = skinWeapon(styleWeapon(equipWeapon(inst.model, config.role), gear?.weapon, { lights: true }), gear?.costume?.weaponSkin);
         if (w) weapons.push(w);
       }
     }

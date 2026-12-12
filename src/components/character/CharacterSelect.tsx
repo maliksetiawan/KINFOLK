@@ -8,10 +8,12 @@ import type { GameCharacter } from "@/lib/character/account";
 import { ExpBar, LevelName, TitleBadge } from "@/components/character/rpg/LevelTitle";
 import { decodeConfig, eyeColors, hairColors, hexOf, roles, skins } from "@/lib/character/config";
 import { fmt, gearLook, gearTotals, type GearItem } from "@/lib/character/gear";
+import { costumeConfig, type CostumeLook } from "@/lib/character/costumes";
 import { combatProfile, parseAlloc } from "@/lib/character/progression";
 import type { RosterEntry } from "@/lib/character/glade";
 import { cn } from "@/lib/format";
 import { GladeBackdrop } from "./rpg/GladeBackdrop";
+import { GameLogo } from "@/components/character/rpg/GameLogo";
 
 type Screen = { kind: "select" } | { kind: "create"; slot: number; existing?: GameCharacter };
 
@@ -31,7 +33,7 @@ export default function CharacterSelect({ account }: { account: GameAccount }) {
   const [hover, setHover] = useState<number | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   // Gear tiap karakter (id → daftar) untuk tampilan 3D & stat — sama seperti di dunia.
-  const [gearMap, setGearMap] = useState<Record<number, GearItem[]>>({});
+  const [gearMap, setGearMap] = useState<Record<number, { gear: GearItem[]; costume: CostumeLook | null }>>({});
 
   const refresh = useCallback(async () => {
     try {
@@ -53,7 +55,7 @@ export default function CharacterSelect({ account }: { account: GameAccount }) {
     const missing = items.filter((i) => !(i.id in gearMap));
     if (!missing.length) return;
     let alive = true;
-    void Promise.all(missing.map((i) => account.gearOf!(i.id).then((g) => [i.id, g] as const).catch(() => [i.id, [] as GearItem[]] as const))).then((rows) => {
+    void Promise.all(missing.map((i) => account.gearOf!(i.id).then((g) => [i.id, g] as const).catch(() => [i.id, { gear: [] as GearItem[], costume: null }] as const))).then((rows) => {
       if (alive) setGearMap((m) => ({ ...m, ...Object.fromEntries(rows) }));
     });
     return () => {
@@ -111,8 +113,11 @@ export default function CharacterSelect({ account }: { account: GameAccount }) {
   const roster: RosterEntry[] = items
     ? slots.map((slot) => {
         const item = items.find((i) => i.slot === slot);
-        const config = item ? decodeConfig(item.code) : null;
-        const gear = item && config && gearMap[item.id] ? gearLook(gearMap[item.id], config.role) : null;
+        const base = item ? decodeConfig(item.code) : null;
+        const worn = item ? gearMap[item.id] : undefined;
+        // Sama dengan in-game: outfit/headwear kostum mengganti baju & rambut, lapisan kostum (sayap, aksen, skin) ikut.
+        const config = base && worn ? costumeConfig(base, worn.costume) : base;
+        const gear = base && worn ? { ...gearLook(worn.gear, base.role), costume: worn.costume, costumeFem: base.gender === "f" } : null;
         return { slot, name: item?.name ?? "", level: item?.level ?? 1, exp: item?.exp ?? 0, config, gear };
       })
     : [];
@@ -126,7 +131,7 @@ export default function CharacterSelect({ account }: { account: GameAccount }) {
   const focusCfg = focus ? decodeConfig(focus.code) : null;
   const focusRole = focusCfg ? roles.find((r) => r.id === focusCfg.role) : null;
   // Stat sama persis dengan di dunia/profil: level, Attribute Points & gear terpasang.
-  const focusStats = focusCfg && focus ? combatProfile(focusCfg, focus.level ?? 1, parseAlloc(focus.stat_alloc), gearTotals(gearMap[focus.id] ?? [], focusCfg.role)) : null;
+  const focusStats = focusCfg && focus ? combatProfile(focusCfg, focus.level ?? 1, parseAlloc(focus.stat_alloc), gearTotals(gearMap[focus.id]?.gear ?? [], focusCfg.role)) : null;
 
   return (
     <div className="relative h-[100svh] min-h-[600px] w-full overflow-hidden text-white">
@@ -138,9 +143,14 @@ export default function CharacterSelect({ account }: { account: GameAccount }) {
           if (slot !== null && items?.some((i) => i.slot === slot)) setSelected(slot);
         }}
         onPick={pick}
+        selected={selected ?? items?.[0]?.slot ?? null}
       />
       <div className="pointer-events-none fixed inset-x-0 top-0 h-40 bg-linear-to-b from-ink-950/60 to-transparent" aria-hidden />
 
+      {/* Logo resmi (kanan atas, di bawah tombol akun — kiri dipakai panel karakter) */}
+      <div className="pointer-events-none absolute right-2 top-32 hidden sm:block">
+        <GameLogo priority sizes="260px" className="w-56 lg:w-64" />
+      </div>
       {/* Judul */}
       <div className="pointer-events-none absolute inset-x-0 top-24 flex justify-center px-4">
         <h1 className="rounded-full border border-amber-200/40 bg-ink-950/55 px-7 py-2 text-sm font-medium uppercase tracking-[0.3em] text-amber-50 shadow-[0_0_30px_-8px_rgba(251,191,36,0.5)] backdrop-blur-xl">
@@ -176,7 +186,7 @@ export default function CharacterSelect({ account }: { account: GameAccount }) {
       {focus && (
         <div className="absolute bottom-4 left-4 right-4 rounded-[1.4rem] border border-white/15 bg-ink-950/60 p-4 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.7)] backdrop-blur-xl sm:bottom-auto sm:left-6 sm:right-auto sm:top-40 sm:w-[17rem]">
           <div className="flex items-center gap-3">
-            <Avatar code={focus.code} />
+            <Portrait code={focus.code} costume={gearMap[focus.id]?.costume ?? null} />
             <div className="min-w-0">
               <LevelName level={focus.level ?? 1} name={focus.name} className="max-w-full truncate text-base" />
               <p className="truncate text-[11px]" style={{ color: focusRole?.color }}>
@@ -263,6 +273,31 @@ export default function CharacterSelect({ account }: { account: GameAccount }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** Potret wajah 3D (render offscreen, di-cache) sesuai tampilan & kostum karakter; Avatar warna selama memuat. */
+function Portrait({ code, costume }: { code: string; costume: CostumeLook | null }) {
+  const [img, setImg] = useState<{ key: string; url: string } | null>(null);
+  const key = `${code}|${JSON.stringify(costume)}`;
+  useEffect(() => {
+    const cfg = decodeConfig(code);
+    if (!cfg) return;
+    let alive = true;
+    import("@/lib/character/thumbs")
+      .then(({ getThumbnailer }) => getThumbnailer().render({ ...costumeConfig(cfg, costume), pose: "stand" }, "face", costume))
+      .then((url) => alive && setImg({ key, url }))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [code, costume, key]);
+  if (!img || img.key !== key) return <Avatar code={code} />;
+  return (
+    <span className="relative size-12 shrink-0 overflow-hidden rounded-full bg-[radial-gradient(circle_at_50%_35%,#2a2240,#0b0912)] ring-2 ring-amber-300/50" aria-hidden>
+      {/* eslint-disable-next-line @next/next/no-img-element -- data URL hasil render WebGL */}
+      <img src={img.url} alt="" className="size-full scale-125 object-cover" draggable={false} />
+    </span>
   );
 }
 

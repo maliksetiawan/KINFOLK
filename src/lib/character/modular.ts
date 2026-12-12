@@ -453,6 +453,8 @@ export async function assembleCharacter(config: CharacterConfig, onProgress?: (p
 
   const parts: Part[] = [];
   const add = (mesh: THREE.SkinnedMesh, slot: Slot, set?: OutfitSet) => {
+    // Slot dipakai lapisan kostum (gearVisuals.ts) untuk mewarnai ulang baju tanpa membangun ulang model.
+    mesh.userData.slot = slot;
     model.add(mesh);
     parts.push({ mesh, slot, set: set === "Ranger" ? "ranger" : "peasant" });
   };
@@ -543,6 +545,8 @@ export async function assembleCharacter(config: CharacterConfig, onProgress?: (p
         mesh.matrixAutoUpdate = false;
         mesh.matrix.copy(frame.m);
         mesh.userData.accessory = true;
+        if (p.gloss) mesh.userData.gloss = true;
+        if (p.sway) mesh.userData.sway = { ...p.sway };
         mesh.name = `acc:${p.kind}`;
         head.add(mesh);
         extras.push({ mesh, kind: p.kind });
@@ -609,6 +613,12 @@ export async function assembleCharacter(config: CharacterConfig, onProgress?: (p
     else if (kind === "gem") mat.color.set("#d0304a");
     else mat.color.set(config.extra === "beanie" ? "#f1e6d4" : "#2a2420");
     if (kind === "hair") mat.roughness = 0.7;
+    // Rambut pita berlapis (Monarch/Empress): gelap dengan kilau lembut.
+    if (kind === "hair" && mesh.userData.gloss) {
+      mat.color.copy(hairColor).multiplyScalar(0.72);
+      mat.roughness = 0.35;
+      mat.metalness = 0.15;
+    }
   }
 
   // Nama tulang → gaya Mixamo (setelah semua mesh terpasang; mesh mengacu ke objek tulang, bukan nama).

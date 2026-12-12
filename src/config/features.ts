@@ -18,6 +18,8 @@ export interface FeatureFlags {
   gallery: boolean;
   /** Menu "Create Your Character" (studio karakter 3D). `false` = disembunyikan & /karakter jadi 404. */
   characters: boolean;
+  /** Halaman Buku Tamu. `false` = disembunyikan dari menu & /buku-tamu jadi 404. */
+  guestbook: boolean;
 }
 
 export const features: FeatureFlags = {
@@ -25,5 +27,6 @@ export const features: FeatureFlags = {
   activities: true,
   communityFacts: false,
   gallery: false,
-  characters: false,
+  characters: true,
+  guestbook: false,
 };

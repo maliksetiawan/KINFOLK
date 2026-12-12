@@ -10,7 +10,10 @@ export function GladeBackdrop({
   roster,
   onHover,
   onPick,
+  selected = null,
 }: {
+  /** Slot karakter yang sedang dipilih (sorotan, cincin rune, flourish). */
+  selected?: number | null;
   className?: string;
   roster?: RosterEntry[];
   onHover?: (slot: number | null) => void;
@@ -20,11 +23,17 @@ export function GladeBackdrop({
   const glade = useRef<Glade | null>(null);
   const rosterRef = useRef(roster);
   const cb = useRef({ onHover, onPick });
+  const selectedRef = useRef(selected);
   useEffect(() => {
     cb.current = { onHover, onPick };
     rosterRef.current = roster;
     if (roster) glade.current?.setRoster(roster);
+    glade.current?.setSelected(selectedRef.current);
   });
+  useEffect(() => {
+    selectedRef.current = selected;
+    glade.current?.setSelected(selected);
+  }, [selected]);
   const interactive = !!onPick;
 
   useEffect(() => {
@@ -38,6 +47,7 @@ export function GladeBackdrop({
           ...(interactive ? { onHover: (s: number | null) => cb.current.onHover?.(s), onPick: (s: number) => cb.current.onPick?.(s) } : {}),
         });
         if (rosterRef.current) glade.current.setRoster(rosterRef.current);
+        glade.current.setSelected(selectedRef.current);
       } catch {
         /* WebGL tidak tersedia — biarkan gradien CSS */
       }

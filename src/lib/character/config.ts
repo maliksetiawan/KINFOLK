@@ -60,12 +60,14 @@ export const hairs = [
   { id: "twinbuns", label: "Cepol dua" },
   { id: "sidepony", label: "Kuncir samping" },
   { id: "bangs", label: "Panjang berponi" },
+  { id: "monarch", label: "Monarch berlapis" },
+  { id: "empress", label: "Empress panjang" },
 ] as const satisfies readonly Option[];
 
 /** Gaya rambut yang ditawarkan per gender (data tetap satu daftar supaya kode karakter tidak berubah). */
 export const HAIR_BY_GENDER: Record<"m" | "f", readonly (typeof hairs)[number]["id"][]> = {
-  m: ["short", "buzz", "long", "buns", "mohawk", "spiky", "afro", "ponytail", "none"],
-  f: ["long", "bangs", "bob", "ponytail", "pigtails", "braid", "buns", "twinbuns", "sidepony", "afro", "buzzsoft"],
+  m: ["monarch", "short", "buzz", "long", "buns", "mohawk", "spiky", "afro", "ponytail", "empress", "none"],
+  f: ["empress", "long", "bangs", "bob", "ponytail", "pigtails", "braid", "buns", "twinbuns", "sidepony", "afro", "buzzsoft", "monarch"],
 };
 export const hairsFor = (gender: "m" | "f") => HAIR_BY_GENDER[gender].map((id) => hairs.find((h) => h.id === id)!);
 

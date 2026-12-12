@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, Gamepad2, Menu, X } from "lucide-react";
+import { ArrowUpRight, Gamepad2, Menu, Swords, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import ScrollProgress from "@/components/motion/ScrollProgress";
-import { gameLink, navItems } from "@/components/navigation";
+import { gameLink, navItems, realmsLink } from "@/components/navigation";
 import { cn } from "@/lib/format";
 
 function subscribeToScroll(callback: () => void): () => void {
@@ -64,6 +64,8 @@ export default function Navbar() {
           "liquid-glass relative mx-auto flex h-14 max-w-6xl items-center justify-between rounded-full pl-5 pr-2 transition-[background-color] duration-500 sm:h-16 sm:pl-7 sm:pr-3",
           // Di paling atas halaman kacanya lebih bening; saat di-scroll sedikit lebih pekat.
           scrolled || menuOpen ? "[--glass-tint:0.5]" : "[--glass-tint:0.28]",
+          // Halaman game (Realms of the Abyss): kaca lebih gelap + pendaran ungu/merah tipis di tepinya.
+          pathname.startsWith("/karakter") && "border border-purple-500/20 bg-black/40 backdrop-blur-md [--glass-tint:0.15] shadow-[0_0_24px_-6px_rgba(139,92,246,0.4)]",
         )}
       >
         <Link href="/" onNavigate={closeMenu} aria-label="KINFOLK — Beranda" className="shrink-0">
@@ -111,7 +113,51 @@ export default function Navbar() {
               </li>
             );
           })}
-          <li className="ml-2">
+          {realmsLink ? (
+            <>
+              {/* Game Gathering Memories: tab biasa (tautan luar) */}
+              <li>
+                <a
+                  href={gameLink.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`${gameLink.label} (tab baru)`}
+                  className="relative inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-sm tracking-wide text-silver-400 transition-colors hover:text-white"
+                >
+                  <span className="hidden xl:inline">{gameLink.label}</span>
+                  <span className="xl:hidden">Gathering</span>
+                  <ArrowUpRight className="size-3 opacity-60" aria-hidden />
+                  <span className="sr-only">(dibuka di tab baru)</span>
+                </a>
+              </li>
+              {/* Tombol unggulan: KINFOLK — Realms of the Abyss (gelap ala logo: obsidian, merah darah, rune ungu) */}
+              <li className="ml-2">
+                <Link
+                  href={realmsLink.href}
+                  {...lazyPrefetch(realmsLink.href)}
+                  aria-current={isActivePath(pathname, realmsLink.href) ? "page" : undefined}
+                  title="KINFOLK: Realms of the Abyss"
+                  className={cn(
+                    "group relative inline-flex items-center gap-2 overflow-hidden rounded-full border bg-linear-to-r from-[#1a0610] via-[#3b0712] to-[#2a0b4a] px-4 py-2 text-sm font-semibold tracking-wide text-rose-50 transition",
+                    "shadow-[0_0_18px_rgba(225,29,72,0.4),inset_0_0_12px_rgba(168,85,247,0.25)] hover:shadow-[0_0_28px_rgba(225,29,72,0.65),inset_0_0_16px_rgba(168,85,247,0.4)]",
+                    isActivePath(pathname, realmsLink.href) ? "border-rose-300/80" : "border-rose-400/45 hover:border-rose-300/80",
+                  )}
+                >
+                  {/* kilau rune yang melintas */}
+                  <span
+                    className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 -skew-x-12 bg-linear-to-r from-transparent via-fuchsia-300/30 to-transparent transition-transform duration-700 group-hover:translate-x-[300%]"
+                    aria-hidden
+                  />
+                  {/* bulan merah kecil */}
+                  <span className="relative size-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]" aria-hidden />
+                  <Swords className="relative size-4 text-violet-200" aria-hidden />
+                  <span className="relative hidden font-display uppercase tracking-[0.12em] xl:inline">{realmsLink.label}</span>
+                  <span className="relative font-display uppercase tracking-[0.12em] xl:hidden">{realmsLink.short}</span>
+                </Link>
+              </li>
+            </>
+          ) : (
+            <li className="ml-2">
             <a
               href={gameLink.href}
               target="_blank"
@@ -131,6 +177,7 @@ export default function Navbar() {
               <span className="sr-only">(dibuka di tab baru)</span>
             </a>
           </li>
+          )}
         </ul>
 
         {/* Mobile toggle */}
@@ -195,6 +242,38 @@ export default function Navbar() {
                   </motion.li>
                 );
               })}
+              {realmsLink ? (
+                <>
+                  <motion.li initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * navItems.length }}>
+                    <a
+                      href={gameLink.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={closeMenu}
+                      className="flex items-center justify-between rounded-xl border border-transparent px-4 py-3 font-display text-lg tracking-wide text-silver-400 transition-colors hover:bg-white/[0.04] hover:text-white"
+                    >
+                      {gameLink.label}
+                      <ArrowUpRight className="size-4 opacity-60" aria-hidden />
+                      <span className="sr-only">(dibuka di tab baru)</span>
+                    </a>
+                  </motion.li>
+                  <motion.li initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * (navItems.length + 1) }} className="mt-2">
+                    <Link
+                      href={realmsLink.href}
+                      {...lazyPrefetch(realmsLink.href)}
+                      onNavigate={closeMenu}
+                      aria-current={isActivePath(pathname, realmsLink.href) ? "page" : undefined}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-rose-400/50 bg-linear-to-r from-[#1a0610] via-[#3b0712] to-[#2a0b4a] px-4 py-3 font-display text-lg uppercase tracking-[0.1em] text-rose-50 shadow-[0_0_18px_rgba(225,29,72,0.35)]"
+                    >
+                      <span className="flex items-center gap-3">
+                        <span className="size-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]" aria-hidden />
+                        <Swords className="size-5 text-violet-200" aria-hidden />
+                        {realmsLink.label}
+                      </span>
+                    </Link>
+                  </motion.li>
+                </>
+              ) : (
               <motion.li
                 initial={{ opacity: 0, x: -12 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -216,6 +295,7 @@ export default function Navbar() {
                   <span className="sr-only">(dibuka di tab baru)</span>
                 </a>
               </motion.li>
+              )}
             </ul>
           </motion.div>
         ) : null}

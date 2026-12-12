@@ -437,6 +437,39 @@ function attach(model: THREE.Object3D, part: Part): Weapon | null {
   };
 }
 
+/**
+ * Pasang `obj` (gagang di 0, bilah sepanjang +Y) di kepalan tangan `side`, seperti pedang.
+ * `reverse` = reverse-grip: bilah keluar dari sisi kelingking, menjulur di sepanjang lengan bawah (gaya assassin).
+ * `clench()` mengepalkan jari tangan itu (panggil tiap frame setelah animasi), `dispose()` melepas.
+ */
+export function mountInHand(model: THREE.Object3D, side: "l" | "r", obj: THREE.Object3D, reverse = false) {
+  const fr = gripFrame(model, side);
+  if (!fr) return null;
+  const { hand, f, k, grip } = fr;
+  const Y = reverse ? k.clone() : k.clone().negate();
+  const X = f.clone();
+  const Z = new THREE.Vector3().crossVectors(X, Y);
+  const basis = new THREE.Matrix4().makeBasis(X.normalize(), Y.normalize(), Z.normalize());
+  const mount = new THREE.Group();
+  mount.add(obj);
+  const qWorld = new THREE.Quaternion().setFromRotationMatrix(basis);
+  const qBone = hand.getWorldQuaternion(new THREE.Quaternion());
+  mount.quaternion.copy(qBone.invert().multiply(qWorld));
+  const ws = hand.getWorldScale(new THREE.Vector3());
+  mount.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z);
+  mount.position.copy(hand.worldToLocal(grip.clone()));
+  hand.add(mount);
+  const fingers = fingerRig(model, side);
+  return {
+    mount,
+    clench: () => fingers?.apply(FIST),
+    dispose: () => {
+      fingers?.restore();
+      mount.removeFromParent();
+    },
+  };
+}
+
 /** Tongkat sihir pendek (cadangan sebelum model KayKit termuat). */
 function makeWand(): Weapon {
   const g = new THREE.Group();

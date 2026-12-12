@@ -20,12 +20,25 @@ interface Me {
   code: string;
   /** Level karakter (nameplate & gelar di layar pemain lain). */
   level: number;
+  /** Id karakter di server (untuk undangan party). */
+  charId?: number;
+}
+
+/** Pemain lain di peta ini (untuk daftar undangan party). */
+export interface PlazaPlayer {
+  id: string;
+  name: string;
+  level?: number;
+  charId?: number;
+  x: number;
+  z: number;
 }
 
 interface PeerInfo {
   name: string;
   code: string;
   level?: number;
+  charId?: number;
   pose: Pose;
 }
 
@@ -38,7 +51,8 @@ const CHAT_MAX = 120;
  * - broadcast "pose" ±8×/detik = posisi & animasi,
  * - broadcast "chat" = pesan (juga muncul sebagai gelembung di atas kepala).
  */
-export function usePlaza(cfg: AccountConfig | null, me: Me | null, worldRef: RefObject<World | null>, ready: boolean) {
+/** `map` = peta yang sedang dimuat: tiap peta punya channel sendiri (pemain & chat per peta). */
+export function usePlaza(cfg: AccountConfig | null, me: Me | null, worldRef: RefObject<World | null>, ready: boolean, map = "plaza") {
   const [online, setOnline] = useState(1);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const channelRef = useRef<RealtimeChannel | null>(null);
@@ -63,13 +77,13 @@ export function usePlaza(cfg: AccountConfig | null, me: Me | null, worldRef: Ref
   useEffect(() => {
     if (!cfg || !meId || !ready) return;
     const sb = accountClient(cfg);
-    const channel = sb.channel(CHANNEL, { config: { presence: { key: meId }, broadcast: { self: false } } });
+    const channel = sb.channel(map === "plaza" ? CHANNEL : `${CHANNEL}:${map}`, { config: { presence: { key: meId }, broadcast: { self: false } } });
     channelRef.current = channel;
     const known = peers.current;
 
     channel
       .on("presence", { event: "sync" }, () => {
-        const state = channel.presenceState<{ name: string; code: string; level?: number; pose?: Pose }>();
+        const state = channel.presenceState<{ name: string; code: string; level?: number; charId?: number; pose?: Pose }>();
         const ids = new Set(Object.keys(state).filter((k) => k !== meId));
         for (const id of [...known.keys()]) {
           if (!ids.has(id)) {
@@ -82,7 +96,8 @@ export function usePlaza(cfg: AccountConfig | null, me: Me | null, worldRef: Ref
           if (!meta) continue;
           const prev = known.get(id);
           const level = typeof meta.level === "number" && Number.isFinite(meta.level) ? meta.level : undefined;
-          known.set(id, { name: meta.name, code: meta.code, level, pose: prev?.pose ?? meta.pose ?? { x: 0, y: 0, z: 52, f: 0, a: "idle" } });
+          const charId = typeof meta.charId === "number" && Number.isFinite(meta.charId) ? meta.charId : undefined;
+          known.set(id, { name: meta.name, code: meta.code, level, charId, pose: prev?.pose ?? meta.pose ?? { x: 0, y: 0, z: 52, f: 0, a: "idle" } });
           applyPeer(id);
         }
         setOnline(ids.size + 1);
@@ -104,7 +119,7 @@ export function usePlaza(cfg: AccountConfig | null, me: Me | null, worldRef: Ref
       .subscribe((status) => {
         if (status !== "SUBSCRIBED") return;
         const cur = meRef.current;
-        if (cur) void channel.track({ name: cur.name, code: cur.code, level: cur.level, pose: worldRef.current?.getPose() });
+        if (cur) void channel.track({ name: cur.name, code: cur.code, level: cur.level, charId: cur.charId, pose: worldRef.current?.getPose() });
       });
 
     // Kirim posisi bila berubah (maks ±8×/detik), plus "detak" tiap 2 detik untuk pemain yang baru masuk.
@@ -129,7 +144,7 @@ export function usePlaza(cfg: AccountConfig | null, me: Me | null, worldRef: Ref
       void sb.removeChannel(channel);
       channelRef.current = null;
     };
-  }, [cfg, meId, ready, worldRef, applyPeer, push]);
+  }, [cfg, meId, ready, worldRef, applyPeer, push, map]);
 
   // Ganti tampilan (lemari) / naik level → kabari pemain lain.
   const code = me?.code;
@@ -138,8 +153,14 @@ export function usePlaza(cfg: AccountConfig | null, me: Me | null, worldRef: Ref
   useEffect(() => {
     const ch = channelRef.current;
     if (!ch || !code || !name) return;
-    void ch.track({ name, code, level, pose: worldRef.current?.getPose() });
+    void ch.track({ name, code, level, charId: meRef.current?.charId, pose: worldRef.current?.getPose() });
   }, [code, name, level, worldRef]);
+
+  /** Daftar pemain lain di peta ini (posisi terakhir) — dibaca saat panel party dibuka. */
+  const players = useCallback(
+    (): PlazaPlayer[] => [...peers.current.entries()].map(([id, p]) => ({ id, name: p.name, level: p.level, charId: p.charId, x: p.pose.x, z: p.pose.z })),
+    [],
+  );
 
   const sendChat = useCallback(
     (raw: string) => {
@@ -153,5 +174,5 @@ export function usePlaza(cfg: AccountConfig | null, me: Me | null, worldRef: Ref
     [worldRef, push],
   );
 
-  return { online, messages, sendChat };
+  return { online, messages, sendChat, players };
 }

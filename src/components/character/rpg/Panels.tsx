@@ -2,29 +2,25 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { BookOpen, Check, Coins, Landmark, Loader2, Lock, NotebookPen, ScrollText, Shirt, ShoppingBag, X } from "lucide-react";
+import { BookOpen, Check, Coins, Landmark, Loader2, NotebookPen, ScrollText, Shirt, ShoppingBag, X } from "lucide-react";
 import { QUEST_TEXT, type Quest } from "@/lib/character/account";
 import {
   beards,
-  canWear,
   extras,
   fabricColors,
   glows,
   hairColors,
   hairsFor,
   hairs,
-  itemId,
   topStyles,
   bottomStyles,
-  partOptions,
-  priceOf,
-  SHOP_SECTIONS,
   shoeStyles,
   type CharacterConfig,
   type Option,
   type PartKey,
 } from "@/lib/character/config";
 import { cn } from "@/lib/format";
+import { features } from "@/config/features";
 
 export function PanelShell({ title, icon, onClose, children, wide = false }: { title: string; icon: ReactNode; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
@@ -65,13 +61,15 @@ export function HallPanel({ onClose, history }: { onClose: () => void; history: 
             </span>
           </Link>
         )}
-        <Link href="/buku-tamu" target="_blank" className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] p-3.5 transition hover:border-white/35">
-          <NotebookPen className="size-5 shrink-0 text-sky-200" aria-hidden />
-          <span>
-            <span className="block text-sm font-medium">Buku Tamu</span>
-            <span className="block text-[11px] text-silver-400">Baca & tulis pesan untuk KINFOLK</span>
-          </span>
-        </Link>
+        {features.guestbook && (
+          <Link href="/buku-tamu" target="_blank" className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] p-3.5 transition hover:border-white/35">
+            <NotebookPen className="size-5 shrink-0 text-sky-200" aria-hidden />
+            <span>
+              <span className="block text-sm font-medium">Buku Tamu</span>
+              <span className="block text-[11px] text-silver-400">Baca & tulis pesan untuk KINFOLK</span>
+            </span>
+          </Link>
+        )}
       </div>
       <p className="mt-3 text-[11px] text-silver-500">Halaman dibuka di tab baru — kamu tetap di plaza.</p>
     </PanelShell>
@@ -141,100 +139,42 @@ export function QuestPanel({
 
 // ------------------------------------------------------------------ Merchant Market
 export function MarketPanel({
-  coins,
-  owned,
-  busy,
   error,
-  onBuy,
   onClose,
   gearTab,
+  costumeTab,
 }: {
-  coins: number;
-  owned: ReadonlySet<string>;
-  busy: string | null;
   error: string | null;
-  onBuy: (item: string) => void;
   onClose: () => void;
-  /** Isi tab "Weapons & Artifacts" (toko gear + Mystery Chest). */
+  /** Isi tab "Weapons & Artifacts" (toko gear, potion, scroll & Mystery Chest). */
   gearTab?: ReactNode;
+  /** Isi tab "Costume Boutique" (kostum vanity). */
+  costumeTab?: ReactNode;
 }) {
-  const [tab, setTab] = useState<"cosmetic" | "gear">("cosmetic");
+  const [tab, setTab] = useState<"gear" | "costume">("gear");
+  const tabs = [...(gearTab ? ([["gear", "Weapons & Artifacts"]] as const) : []), ...(costumeTab ? ([["costume", "Costume Boutique"]] as const) : [])];
+  const current = tab === "costume" && costumeTab ? "costume" : gearTab ? "gear" : "costume";
   return (
-    <PanelShell title="Merchant Market" icon={<ShoppingBag className="size-4" aria-hidden />} onClose={onClose} wide>
-      {gearTab && (
+    <PanelShell title="Merchant Market · Juragan Diskon" icon={<ShoppingBag className="size-4" aria-hidden />} onClose={onClose} wide>
+      {tabs.length > 1 && (
         <div className="mb-4 flex gap-1 rounded-full bg-white/[0.05] p-1" role="tablist" aria-label="Kategori toko">
-          {(
-            [
-              ["cosmetic", "Kosmetik"],
-              ["gear", "Weapons & Artifacts"],
-            ] as const
-          ).map(([id, label]) => (
+          {tabs.map(([id, label]) => (
             <button
               key={id}
               type="button"
               role="tab"
-              aria-selected={tab === id}
+              aria-selected={current === id}
               onClick={() => setTab(id)}
-              className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${tab === id ? "bg-amber-300 text-ink-950" : "text-silver-300 hover:bg-white/10"}`}
+              className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${current === id ? "bg-amber-300 text-ink-950" : "text-silver-300 hover:bg-white/10"}`}
             >
               {label}
             </button>
           ))}
         </div>
       )}
-      {gearTab && tab === "gear" ? (
-        <>
-          {error && <p className="mb-3 rounded-xl border border-rose-400/30 bg-rose-400/10 px-3 py-2 text-xs text-rose-200">{error}</p>}
-          {gearTab}
-        </>
-      ) : (
-      <>
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <p className="text-sm text-silver-300">Barang yang dibeli masuk ke lemari akun — bisa dipakai semua karaktermu.</p>
-        <CoinBadge coins={coins} />
-      </div>
       {error && <p className="mb-3 rounded-xl border border-rose-400/30 bg-rose-400/10 px-3 py-2 text-xs text-rose-200">{error}</p>}
-      <div className="space-y-4">
-        {SHOP_SECTIONS.map(({ title, key }) => {
-          const items = (partOptions[key] as readonly Option[]).filter((o) => priceOf(key, o.id) > 0);
-          if (!items.length) return null;
-          return (
-            <div key={key}>
-              <p className="mb-2 text-[10px] uppercase tracking-[0.3em] text-silver-500">{title}</p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {items.map((o) => {
-                  const id = itemId(key, o.id);
-                  const have = owned.has(id);
-                  const price = priceOf(key, o.id);
-                  return (
-                    <div key={id} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] p-2">
-                      {o.swatch ? <span className="size-6 shrink-0 rounded-full ring-1 ring-black/30" style={{ background: o.swatch }} aria-hidden /> : <Shirt className="size-5 shrink-0 text-silver-400" aria-hidden />}
-                      <span className="min-w-0 flex-1 truncate text-xs">{o.label}</span>
-                      {have ? (
-                        <span className="flex items-center gap-1 text-[11px] text-emerald-300">
-                          <Check className="size-3.5" aria-hidden /> Punya
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onBuy(id)}
-                          disabled={busy !== null || coins < price}
-                          className="flex items-center gap-1 rounded-full bg-amber-300 px-2.5 py-1 text-[11px] font-semibold text-ink-950 disabled:opacity-40"
-                        >
-                          {busy === id ? <Loader2 className="size-3 animate-spin" aria-hidden /> : <Coins className="size-3" aria-hidden />}
-                          {price}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      </>
-      )}
+      {current === "gear" ? gearTab : costumeTab}
+      {!gearTab && !costumeTab && <p className="text-sm text-white/70">Toko belum siap.</p>}
     </PanelShell>
   );
 }
@@ -264,7 +204,6 @@ const WARDROBE_ROWS: { label: string; key: PartKey; list: readonly Option[]; col
 
 export function WardrobePanel({
   original,
-  owned,
   saving,
   error,
   onPreview,
@@ -272,7 +211,6 @@ export function WardrobePanel({
   onClose,
 }: {
   original: CharacterConfig;
-  owned: ReadonlySet<string> | null;
   saving: boolean;
   error: string | null;
   onPreview: (c: CharacterConfig) => void;
@@ -296,22 +234,20 @@ export function WardrobePanel({
       }}
       wide
     >
-      <p className="mb-4 text-sm text-silver-300">Mix & match dari koleksi akunmu. Item terkunci bisa dibeli di Merchant Market (timur).</p>
+      <p className="mb-4 text-sm text-silver-300">Mix & match gaya karaktermu — semua pilihan terbuka. Kostum premium ada di Costume Boutique (Merchant Market).</p>
       <div className="space-y-3.5">
         {WARDROBE_ROWS.filter((r) => r.key !== "beard" || draft.gender === "m").map((row) => (
           <div key={row.key}>
             <p className="mb-1.5 text-[10px] uppercase tracking-[0.3em] text-silver-500">{row.label}</p>
             <div className="flex flex-wrap gap-1.5">
               {(row.key === "hair" ? (hairsFor(draft.gender) as readonly Option[]) : row.list).map((o) => {
-                const ok = canWear(row.key, o.id, owned, original);
                 const active = draft[row.key] === o.id;
                 return (
                   <button
                     key={o.id}
                     type="button"
-                    disabled={!ok}
                     onClick={() => pick(row.key, o.id)}
-                    title={ok ? o.label : `${o.label} — ${priceOf(row.key, o.id)} koin di Merchant Market`}
+                    title={o.label}
                     aria-pressed={active}
                     className={cn(
                       "relative flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition disabled:cursor-not-allowed disabled:opacity-40",
@@ -320,7 +256,6 @@ export function WardrobePanel({
                   >
                     {row.color && o.swatch && <span className="size-3.5 rounded-full ring-1 ring-black/30" style={{ background: o.swatch }} aria-hidden />}
                     {o.label}
-                    {!ok && <Lock className="size-3" aria-hidden />}
                   </button>
                 );
               })}

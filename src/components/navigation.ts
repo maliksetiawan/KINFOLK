@@ -14,9 +14,15 @@ export const navItems: NavItem[] = [
   { href: "/kegiatan", label: "Kegiatan", soon: !features.activities },
   // Galeri sedang diturunkan (features.gallery) — tidak tampil di menu.
   ...(features.gallery ? [{ href: "/galeri" as const, label: "Galeri" }] : []),
-  ...(features.characters ? [{ href: "/karakter" as const, label: "Karakter" }] : []),
-  { href: "/buku-tamu", label: "Buku Tamu" },
+  // Buku Tamu sedang dimatikan (features.guestbook) — tidak tampil di menu.
+  ...(features.guestbook ? [{ href: "/buku-tamu" as const, label: "Buku Tamu" }] : []),
 ];
+
+/**
+ * Tombol unggulan di navbar: game KINFOLK: Realms of the Abyss (studio & dunia karakter, /karakter).
+ * Bila fitur karakter dimatikan (features.characters), tombol unggulan kembali ke Game Gathering Memories.
+ */
+export const realmsLink = features.characters ? ({ href: "/karakter", label: "Realms of the Abyss", short: "Abyss" } as const) : null;
 
 /** Tautan ke situs luar — dibuka di tab baru. */
 export const gameLink = {

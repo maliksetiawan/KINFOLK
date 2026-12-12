@@ -3,6 +3,7 @@
  * (lihat supabase/karakter-akun.sql & supabase/rpg-karakter.sql). Hanya dimuat di halaman /karakter.
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { CostumeState } from "./costumes";
 
 export interface AccountConfig {
   url: string;
@@ -174,6 +175,11 @@ export interface Quest {
   claimed: boolean;
 }
 
+export interface Potions {
+  hp: number;
+  mp: number;
+}
+
 export interface GameState {
   coins: number;
   /** Mata uang langka; undefined bila SQL terbaru belum dijalankan. */
@@ -184,8 +190,20 @@ export interface GameState {
   build?: unknown;
   /** Enhancement Shards (bahan enhance gear). */
   enh?: number;
+  /** Skill Scrolls (bahan upgrade level skill). */
+  scrolls?: number;
+  /** Abyssal Core (material enhance MYTHIC +20 → +30). */
+  cores?: number;
+  /** Stok potion HP/MP (undefined bila SQL terbaru belum dijalankan). */
+  potions?: Potions;
+  /** Kostum milik KARAKTER ini (id katalog). undefined = SQL kostum belum dijalankan. */
+  costumes?: string[];
+  /** Kostum yang dipakai karakter ini (lihat parseCostume di costumes.ts). */
+  costume?: unknown;
   /** Inventory gear karakter ini (lihat parseGear di gear.ts). */
   gear?: unknown;
+  /** Main Story (lihat parseStory di story.ts). */
+  story?: unknown;
   items: string[];
   level: number;
   exp: number;
@@ -204,8 +222,49 @@ export interface BattleResult {
   /** Enhancement Shards didapat & saldo. */
   enh?: number;
   walletEnh?: number;
+  scrolls?: number;
+  walletScrolls?: number;
+  /** Abyssal Core didapat & saldo. */
+  cores?: number;
+  walletCores?: number;
   /** Id katalog gear yang jatuh (peti drop). */
   drops?: string[];
+  /** Jumlah anggota party yang ikut berbagi EXP & koin kill ini (1 = sendiri). */
+  party?: number;
+  /** Status Main Story terbaru (lihat parseStory). */
+  story?: unknown;
+}
+
+// ---- Party & World Boss bersama
+export interface PartyMember {
+  id: number;
+  name: string;
+  level: number;
+  map: string | null;
+  alive: boolean;
+  online: boolean;
+}
+export interface PartyView {
+  party: { id: number; leader: number; members: PartyMember[] } | null;
+  invites: { id: number; from: string; fromId: number; size: number }[];
+}
+export interface BossEvent {
+  id: number;
+  boss: string;
+  map: string;
+  hp: number;
+  max: number;
+  endsAt: string;
+  startsAt: string;
+  active: boolean;
+  killed: boolean;
+  mine: number;
+  claimed: boolean;
+  top: { name: string; damage: number }[];
+}
+export interface BossState {
+  next: string | null;
+  event: BossEvent | null;
 }
 
 async function rpc<T>(cfg: AccountConfig, fn: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -216,6 +275,11 @@ async function rpc<T>(cfg: AccountConfig, fn: string, args: Record<string, unkno
 
 export const gameState = (cfg: AccountConfig, characterId: number) => rpc<GameState>(cfg, "game_state", { p_character: characterId });
 export const takeQuest = (cfg: AccountConfig) => rpc<Quest>(cfg, "game_take_quest");
+/** Fog of War: progres eksplorasi peta (base64 per peta) + zona yang hadiahnya sudah diklaim. */
+export const exploreGet = (cfg: AccountConfig, characterId: number) => rpc<{ maps: Record<string, string>; claimed: string[] }>(cfg, "game_explore_get", { p_character: characterId });
+export const exploreSave = (cfg: AccountConfig, characterId: number, maps: Record<string, string>) => rpc<{ ok: boolean }>(cfg, "game_explore_save", { p_character: characterId, p_maps: maps });
+export const exploreClaim = (cfg: AccountConfig, characterId: number, map: string, maps: Record<string, string>) =>
+  rpc<{ coins: number; shards: number; wallet: number; walletShards: number }>(cfg, "game_explore_claim", { p_character: characterId, p_map: map, p_maps: maps });
 export const claimQuest = (cfg: AccountConfig) => rpc<{ reward: number; wallet: number }>(cfg, "game_claim_quest");
 export const buyItem = (cfg: AccountConfig, item: string) => rpc<{ wallet: number; item: string }>(cfg, "game_buy_item", { p_item: item });
 export const finishBattle = (cfg: AccountConfig, characterId: number, enemy: string, won: boolean) =>
@@ -224,12 +288,45 @@ export const finishBattle = (cfg: AccountConfig, characterId: number, enemy: str
 export const fieldLoot = (cfg: AccountConfig, characterId: number, kills: Record<string, number>, role: string) =>
   rpc<BattleResult>(cfg, "game_field_loot", { p_character: characterId, p_kills: kills, p_role: role });
 
+// ---- Main Story Campaign
+export const storyGet = (cfg: AccountConfig, characterId: number) => rpc<unknown>(cfg, "game_story_get", { p_character: characterId });
+export const storyTalk = (cfg: AccountConfig, characterId: number, npc: "guard" | "forge") => rpc<unknown>(cfg, "game_story_talk", { p_character: characterId, p_npc: npc });
+export const storyClaim = (cfg: AccountConfig, characterId: number, role: string) =>
+  rpc<BattleResult & { chapter: number; drop?: string | null }>(cfg, "game_story_claim", { p_character: characterId, p_role: role });
+
+/** Detak party (peta, posisi, hidup) + status party & undangan masuk. */
+export const partyBeat = (cfg: AccountConfig, characterId: number, map: string, x: number, z: number, alive: boolean) =>
+  rpc<PartyView>(cfg, "game_party_beat", { p_character: characterId, p_map: map, p_x: x, p_z: z, p_alive: alive });
+export const partyInvite = (cfg: AccountConfig, characterId: number, target: number) => rpc<PartyView>(cfg, "game_party_invite", { p_character: characterId, p_target: target });
+export const partyRespond = (cfg: AccountConfig, characterId: number, invite: number, accept: boolean) =>
+  rpc<PartyView>(cfg, "game_party_respond", { p_character: characterId, p_invite: invite, p_accept: accept });
+/** Keluar party (target null) atau keluarkan anggota (ketua). */
+export const partyLeave = (cfg: AccountConfig, characterId: number, target: number | null = null) => rpc<PartyView>(cfg, "game_party_leave", { p_character: characterId, p_target: target });
+export const bossState = (cfg: AccountConfig, characterId: number) => rpc<BossState>(cfg, "game_boss_state", { p_character: characterId });
+export const bossHit = (cfg: AccountConfig, characterId: number, event: number, damage: number) =>
+  rpc<{ hp: number; max: number; killed: boolean }>(cfg, "game_boss_hit", { p_character: characterId, p_event: event, p_damage: Math.round(damage) });
+export const bossClaim = (cfg: AccountConfig, characterId: number, event: number, role: string) =>
+  rpc<BattleResult & { drop?: string | null }>(cfg, "game_boss_claim", { p_character: characterId, p_event: event, p_role: role });
+export const bossSummon = (cfg: AccountConfig, characterId: number) => rpc<BossState>(cfg, "game_boss_summon", { p_character: characterId });
+
 // ---- Gear / Equipment (server memvalidasi koin, shards, slot & kepemilikan)
 export const buyGear = (cfg: AccountConfig, characterId: number, item: string) =>
   rpc<{ wallet: number; item: string; gear: unknown }>(cfg, "game_buy_gear", { p_character: characterId, p_item: item });
 export const openChest = (cfg: AccountConfig, characterId: number, role: string) =>
   rpc<{ wallet: number; item: string; gear: unknown }>(cfg, "game_open_chest", { p_character: characterId, p_role: role });
-export const enhanceGear = (cfg: AccountConfig, gearId: number) => rpc<{ wallet: number; enh: number; gear: unknown }>(cfg, "game_enhance_gear", { p_gear: gearId });
+/** Naikkan level skill (Lv 1 → 5) dengan koin + Skill Scroll. */
+export const upgradeSkill = (cfg: AccountConfig, characterId: number, skill: string) =>
+  rpc<{ build: unknown; wallet: number; scrolls: number }>(cfg, "game_upgrade_skill", { p_character: characterId, p_skill: skill });
+/** Beli Skill Scroll di Merchant (maks 10 sekali beli). */
+export const buyScrolls = (cfg: AccountConfig, qty: number) => rpc<{ wallet: number; scrolls: number }>(cfg, "game_buy_scrolls", { p_qty: qty });
+export const buyPotions = (cfg: AccountConfig, kind: keyof Potions, qty: number) => rpc<{ wallet: number; potions: Potions }>(cfg, "game_buy_potions", { p_kind: kind, p_qty: qty });
+export const drinkPotion = (cfg: AccountConfig, kind: keyof Potions) => rpc<Potions>(cfg, "game_use_potion", { p_kind: kind });
+/** Kostum dimiliki per karakter. */
+export const buyCostume = (cfg: AccountConfig, characterId: number, costume: string) =>
+  rpc<{ wallet: number; costumes: string[] }>(cfg, "game_buy_costume", { p_character: characterId, p_costume: costume });
+export const saveCostume = (cfg: AccountConfig, characterId: number, costume: CostumeState) =>
+  rpc<unknown>(cfg, "game_set_costume", { p_character: characterId, p_costume: costume });
+export const enhanceGear = (cfg: AccountConfig, gearId: number) => rpc<{ wallet: number; enh: number; cores?: number; gear: unknown }>(cfg, "game_enhance_gear", { p_gear: gearId });
 /** Pasang gear ke slot; gearId null = kosongkan slot. */
 export const equipGear = (cfg: AccountConfig, characterId: number, gearId: number | null, slot: string) =>
   rpc<{ gear: unknown }>(cfg, "game_equip_gear", { p_character: characterId, p_gear: gearId, p_slot: slot });
