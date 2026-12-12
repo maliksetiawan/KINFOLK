@@ -1,6 +1,14 @@
 // Ikon tiap skill tree (lucide) — dipakai HUD pertarungan & menu profil.
 import {
   Atom,
+  Clock,
+  Crosshair,
+  Hourglass,
+  Plane,
+  Radar,
+  Sparkle,
+  Sun,
+  Wind,
   Axe,
   BatteryCharging,
   Bomb,
@@ -25,6 +33,15 @@ import {
 } from "lucide-react";
 
 const ICONS: Record<string, LucideIcon> = {
+  phantom_blink: Wind,
+  lethal_tempo: Sparkle,
+  monarch_domain: Crosshair,
+  auto_turret: Plane,
+  overcharged_rounds: Radar,
+  hyperion_cannon: Sun,
+  time_dilation: Hourglass,
+  temporal_echo: Clock,
+  supernova_genesis: Sparkles,
   iron_slash: Swords,
   crimson_dash: Droplets,
   bloodlust: HeartPulse,

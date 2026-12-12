@@ -128,6 +128,14 @@ export const baseATK = (level: number) => Math.floor(18 * Math.pow(clampLevel(le
 export const baseDEF = (level: number) => Math.floor(10 * Math.pow(clampLevel(level), 1.3));
 /** Nilai tiap poin AP ikut tumbuh dengan level. */
 export const levelScale = (level: number) => 1 + clampLevel(level) * 0.08;
+/** MP dasar per level: Lv 1 = 100, Lv 60 = 808. */
+export const baseMP = (level: number) => Math.round(100 + (clampLevel(level) - 1) * 12);
+/**
+ * Biaya mana skill: biaya dasar (active 25 · ult 60 di Lv 1) ikut naik dengan level karakter (sebanding MP dasar)
+ * dan level skill (+8% per level skill — skill kuat lebih boros).
+ */
+export const skillManaCost = (base: number, charLevel: number, skillLevel = 1) =>
+  base <= 0 ? 0 : Math.round(base * (baseMP(charLevel) / 100) * (1 + (Math.max(1, skillLevel) - 1) * 0.08));
 /** Pengali gelar (Novice 1.0× … Kinfolk Mythic 4.0×). */
 export const titleMult = (level: number) => getLevelTitle(level).mult;
 
@@ -147,7 +155,7 @@ export function foeScale(level: number) {
  * Rumus (levelScale = 1 + level × 0.08):
  * - Vitality: Max HP +⌊vit × 25 × ls⌋, Defense +⌊vit × 3 × ls⌋.
  * - Strength: Physical Attack +⌊str × 6 × ls⌋.
- * - Intelligence: Magic Attack +⌊int × 6.5 × ls⌋, MP +2/poin, Cooldown Reduction +0,15%/poin.
+ * - Intelligence: Magic Attack +⌊int × 6.5 × ls⌋, MP +⌊int × 2 × ls⌋ (di atas MP dasar per level), Cooldown Reduction +0,15%/poin.
  * - Agility: Ranged Attack +⌊agi × 6 × ls⌋, Crit Rate +0,2%/poin, Crit Damage +0,5%/poin.
  * - Perception: Precision 70% +0,5%/poin (maks 95%).
  * HP, Attack/Magic & Defense lalu dikali pengali gelar, ditambah bonus gear terpasang, lalu Blessing Stones.
@@ -167,7 +175,8 @@ export function combatProfile(config: CharacterConfig, level: number, alloc: All
   const magicAtk = atkOf(Math.floor(a.int * 6.5 * ls));
   const hp = Math.round(((baseHP(lv) + Math.floor(a.vit * 25 * ls)) * mult + gear.hp) * (1 + gear.hpPct) * (stone(0) ? 1.05 : 1));
   const def = Math.round(((baseDEF(lv) + Math.floor(a.vit * 3 * ls)) * mult + gear.def) * (1 + gear.defPct));
-  const mp = 100 + a.int * 2 + gear.mp;
+  // MP: dasar per level + Intelligence (ikut levelScale) + gear.
+  const mp = baseMP(lv) + Math.floor(a.int * 2 * ls) + gear.mp;
   const critRate = round1(Math.min(0.75, 0.12 + a.agi * 0.002 + gear.critRate) + (stone(2) ? 0.05 : 0));
   const critDmg = round1(0.5 + a.agi * 0.005 + gear.critDmg);
   const critMul = round1((1 + critDmg) * (1 + title.critDmg));

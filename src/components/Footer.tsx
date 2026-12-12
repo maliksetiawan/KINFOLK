@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Logo from "@/components/Logo";
 import { features } from "@/config/features";
-import { gameLink, navItems } from "@/components/navigation";
+import { gameLink, navItems, realmsLink } from "@/components/navigation";
 import { SocialLinks } from "@/components/SocialIcon";
 import { communityProfile, timelineEvents } from "@/data/kinfolk-data";
 
@@ -42,12 +42,19 @@ export default function Footer() {
                 Gabung KINFOLK
               </Link>
             </li>
+            {realmsLink ? (
+              <li>
+                <Link href={realmsLink.href} className="text-rose-300 transition hover:text-white">
+                  KINFOLK: {realmsLink.label}
+                </Link>
+              </li>
+            ) : null}
             <li>
               <a
                 href={gameLink.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-azure-300 transition hover:text-white"
+                className={realmsLink ? "text-silver-400 transition hover:text-white" : "text-azure-300 transition hover:text-white"}
               >
                 {gameLink.label} ↗<span className="sr-only"> (dibuka di tab baru)</span>
               </a>

@@ -6,9 +6,11 @@
  * game_gear_catalog() / game_enhance_cost() di supabase/rpg-dunia.sql. Angka stat hanya di sini.
  */
 import type { RoleId } from "./config";
+import type { CostumeLook } from "./costumes";
 
 export type GearSlot = "weapon" | "subWeapon" | "helmet" | "armor" | "gloves" | "accessory";
-export type Rarity = "Common" | "R" | "SR" | "SSR";
+/** Urutan: Common < R < SR < SSR < MYTHIC. */
+export type Rarity = "Common" | "R" | "SR" | "SSR" | "MYTHIC";
 export type GearRole = "Vanguard" | "Arcanist" | "Ranger" | "All";
 /** Stat datar (atk, hp, def, mp) ikut naik saat enhance; stat persen (pecahan 0..1) tetap. */
 export type StatKey = "atk" | "hp" | "def" | "mp" | "critRate" | "critDmg" | "cdr" | "precision" | "atkPct" | "hpPct" | "defPct" | "skillDmg" | "lifesteal";
@@ -16,14 +18,20 @@ export type StatKey = "atk" | "hp" | "def" | "mp" | "critRate" | "critDmg" | "cd
 export const GEAR_SLOTS: readonly GearSlot[] = ["weapon", "subWeapon", "helmet", "armor", "gloves", "accessory"];
 export const SLOT_NAME: Record<GearSlot, string> = { weapon: "Main Weapon", subWeapon: "Sub-Weapon", helmet: "Helmet", armor: "Armor", gloves: "Gloves / Boots", accessory: "Accessory" };
 export const ROLE_GEAR: Record<RoleId, GearRole> = { melee: "Vanguard", mage: "Arcanist", ranged: "Ranger" };
+/** Batas enhance umum; MYTHIC sampai Lv 30 (lihat maxGearLevel). */
 export const MAX_GEAR_LEVEL = 20;
+export const MYTHIC_MAX_LEVEL = 30;
+export const maxGearLevel = (rarity: Rarity) => (rarity === "MYTHIC" ? MYTHIC_MAX_LEVEL : MAX_GEAR_LEVEL);
 
 export const RARITY_STYLE: Record<Rarity, { color: string; glow: string; label: string }> = {
   Common: { color: "#9ca3af", glow: "rgba(156,163,175,0.25)", label: "Common" },
   R: { color: "#60a5fa", glow: "rgba(96,165,250,0.35)", label: "Rare" },
   SR: { color: "#c084fc", glow: "rgba(192,132,252,0.45)", label: "Super Rare" },
   SSR: { color: "#fbbf24", glow: "rgba(251,191,36,0.55)", label: "Super Super Rare" },
+  MYTHIC: { color: "#f43f5e", glow: "rgba(244,63,94,0.6)", label: "Mythic" },
 };
+/** Gradien identitas MYTHIC (Crimson-Gold Celestial). */
+export const MYTHIC_GRADIENT = "linear-gradient(90deg,#f43f5e,#fbbf24,#f43f5e)";
 
 export const STAT_LABEL: Record<StatKey, string> = {
   atk: "Attack / Magic",
@@ -53,8 +61,8 @@ export interface GearDef {
   slot: GearSlot;
   role: GearRole;
   rarity: Rarity;
-  /** Posisi ikon: sheet "weapons" = public/items/weapons-sheet.jpg (8×8), "gear" = public/items/gear-sheet.jpg (4×4). */
-  sprite: { sheet: "weapons" | "gear"; row: number; col: number };
+  /** Posisi ikon: sheet "weapons" = public/items/weapons-sheet.jpg (8×8), "gear" = public/items/gear-sheet.jpg (4×4), "dagger" = public/images/dagger.jpeg (gambar tunggal). */
+  sprite: { sheet: "weapons" | "gear" | "dagger"; row: number; col: number };
   main: StatLine;
   subs: StatLine[];
   /** Efek pasif unik (khusus SSR) — aktif di pertempuran. */
@@ -64,7 +72,7 @@ export interface GearDef {
 }
 
 /** Pengali stat per rarity. */
-export const RARITY_MULT: Record<Rarity, number> = { Common: 1, R: 1.6, SR: 2.6, SSR: 4.2 };
+export const RARITY_MULT: Record<Rarity, number> = { Common: 1, R: 1.6, SR: 2.6, SSR: 4.2, MYTHIC: 7 };
 
 /** Stat utama dasar per slot (sebelum pengali rarity). */
 const MAIN_BASE: Record<GearSlot, StatLine> = {
@@ -96,6 +104,11 @@ const EXTRA_BASE: Record<GearSlot, [StatKey, number]> = {
   accessory: ["critDmg", 0.03],
 };
 
+/** Efek pasif eksklusif MYTHIC (stat datar di sini; efek tempur khusus ada di arena.ts). */
+const MYTHIC_PASSIVE: Record<string, [string, string, StatKey, number]> = {
+  crimson_sovereign_daggers: ["Sovereign's Bloodlust", "+25% Attack Speed, +20% Crit Damage, tiap hit ke-4 memicu ledakan Crimson Rift", "critDmg", 0.2],
+};
+
 /** Efek pasif unik item SSR. */
 const SSR_PASSIVE: Record<string, [string, string, StatKey, number]> = {
   stormbringer_claymore: ["Badai Petir", "+20% Skill Damage", "skillDmg", 0.2],
@@ -124,7 +137,8 @@ const SSR_PASSIVE: Record<string, [string, string, StatKey, number]> = {
  * 80 item: [id, nama, slot, role, rarity, sheet, baris, kolom, harga]. Id, slot, role, rarity & harga
  * HARUS sama dengan game_gear_catalog() di supabase/rpg-dunia.sql.
  */
-const RAW: [string, string, GearSlot, GearRole, Rarity, "weapons" | "gear", number, number, number | null][] = [
+const RAW: [string, string, GearSlot, GearRole, Rarity, "weapons" | "gear" | "dagger", number, number, number | null][] = [
+  ["crimson_sovereign_daggers", "Crimson Sovereign Dual Daggers", "weapon", "Vanguard", "MYTHIC", "dagger", 0, 0, null],
   ["rusty_dagger", "Rusty Dagger", "weapon", "Vanguard", "Common", "weapons", 0, 0, 400],
   ["notched_shortsword", "Notched Shortsword", "weapon", "Vanguard", "Common", "weapons", 0, 1, 400],
   ["iron_broadsword", "Iron Broadsword", "weapon", "Vanguard", "Common", "weapons", 0, 2, 400],
@@ -215,8 +229,8 @@ export const GEAR_CATALOG: readonly GearDef[] = RAW.map(([id, name, slot, role, 
   const mainBase = MAIN_BASE[slot];
   const pool = slot === "weapon" ? SUB_BASE[role] : SUB_BASE[slot];
   const subs = [scaled(pool[col % pool.length], m)];
-  if (rarity === "SR" || rarity === "SSR") subs.push(scaled(EXTRA_BASE[slot], m));
-  const p = rarity === "SSR" ? SSR_PASSIVE[id] : undefined;
+  if (rarity === "SR" || rarity === "SSR" || rarity === "MYTHIC") subs.push(scaled(EXTRA_BASE[slot], m));
+  const p = rarity === "SSR" ? SSR_PASSIVE[id] : rarity === "MYTHIC" ? MYTHIC_PASSIVE[id] : undefined;
   return {
     id,
     name,
@@ -238,13 +252,14 @@ export const gearDef = (id: string) => BY_ID.get(id) ?? null;
 export const canEquip = (def: GearDef, role: RoleId) => def.role === "All" || def.role === ROLE_GEAR[role];
 
 /** Pengali stat datar dari level enhance: +15% per level. */
-export const gearScale = (level: number) => 1 + (Math.min(MAX_GEAR_LEVEL, Math.max(1, level)) - 1) * 0.15;
+export const gearScale = (level: number) => 1 + (Math.min(MYTHIC_MAX_LEVEL, Math.max(1, level)) - 1) * 0.15;
 
 /** Biaya naik dari `level` ke `level + 1` — SAMA dengan game_enhance_cost() di server. */
-const ENH_COINS: Record<Rarity, number> = { Common: 20, R: 30, SR: 60, SSR: 110 };
-const ENH_SHARDS: Record<Rarity, number> = { Common: 1, R: 2, SR: 4, SSR: 7 };
+const ENH_COINS: Record<Rarity, number> = { Common: 20, R: 30, SR: 60, SSR: 110, MYTHIC: 200 };
+const ENH_SHARDS: Record<Rarity, number> = { Common: 1, R: 2, SR: 4, SSR: 7, MYTHIC: 12 };
 export function enhanceCost(rarity: Rarity, level: number) {
-  return { coins: ENH_COINS[rarity] * level, shards: ENH_SHARDS[rarity] * (1 + Math.floor(level / 5)) };
+  // MYTHIC +20 → +30: +1 Abyssal Core per langkah (drop Demon Overlord) — SAMA dengan game_enhance_gear().
+  return { coins: ENH_COINS[rarity] * level, shards: ENH_SHARDS[rarity] * (1 + Math.floor(level / 5)), cores: rarity === "MYTHIC" && level >= 20 ? 1 : 0 };
 }
 
 /** Astral Summon Chest di Merchant Market — SAMA dengan game_open_chest(). */
@@ -266,7 +281,7 @@ export function parseGear(value: unknown): GearItem[] {
     const r = v as Record<string, unknown>;
     if (typeof r.id !== "number" || typeof r.item !== "string" || !BY_ID.has(r.item)) continue;
     const eq = typeof r.equipped === "string" && (GEAR_SLOTS as readonly string[]).includes(r.equipped) ? (r.equipped as GearSlot) : null;
-    out.push({ id: r.id, item: r.item, level: typeof r.level === "number" ? Math.max(1, Math.min(MAX_GEAR_LEVEL, r.level)) : 1, equipped: eq });
+    out.push({ id: r.id, item: r.item, level: typeof r.level === "number" ? Math.max(1, Math.min(MYTHIC_MAX_LEVEL, r.level)) : 1, equipped: eq });
   }
   return out;
 }
@@ -329,7 +344,7 @@ export interface WeaponVfx {
   aura: string;
 }
 
-const TIER: Record<Rarity, WeaponVfx["tier"]> = { Common: 0, R: 1, SR: 2, SSR: 3 };
+const TIER: Record<Rarity, WeaponVfx["tier"]> = { Common: 0, R: 1, SR: 2, SSR: 3, MYTHIC: 3 };
 const AURA_INTENSITY = [0, 0.35, 0.7, 1];
 const AURA_NAME = ["—", "Frost Shimmer", "Infernal Smoke", "Celestial Eclipse"];
 
@@ -358,11 +373,30 @@ const THEMES: Record<Exclude<GearRole, "All">, Omit<WeaponVfx, "tier" | "auraInt
 export function weaponVfx(def: GearDef | null | undefined): WeaponVfx | null {
   if (!def || def.slot !== "weapon" || def.role === "All") return null;
   const tier = TIER[def.rarity];
+  // MYTHIC: tema Crimson-Gold Celestial (aura tier tertinggi).
+  if (def.rarity === "MYTHIC") return { colorPrimary: "#f43f5e", colorSecondary: "#fbbf24", trailType: "slash", impactType: "inferno", element: "Crimson Sovereign", tier, auraIntensity: 1, aura: "Crimson Sovereign" };
   return { ...THEMES[def.role][tier], tier, auraIntensity: AURA_INTENSITY[tier], aura: AURA_NAME[tier] };
 }
 
+/** Tipe bentuk senjata (dari nama item) → model 3D & gaya serangan visual. */
+export type WeaponKind = "sword" | "hammer" | "axe" | "scythe" | "bow" | "crossbow" | "staff" | "orb" | "double_dagger";
+export function weaponKind(def: GearDef | null | undefined): WeaponKind | null {
+  if (!def || def.slot !== "weapon") return null;
+  const id = def.id;
+  if (/scythe/.test(id)) return "scythe";
+  if (def.role === "Vanguard") return /dual_dagger|daggers/.test(id) ? "double_dagger" : /hammer|maul|mace/.test(id) ? "hammer" : /axe|cleaver|halberd/.test(id) ? "axe" : "sword";
+  if (def.role === "Ranger") return /crossbow|rifle|railgun|repeater|arbalest/.test(id) ? "crossbow" : "bow";
+  if (def.role === "Arcanist") return /orb|grimoire|tome|necronomicon/.test(id) ? "orb" : "staff";
+  return null;
+}
+
 /** Gear terpasang per slot (definisi) untuk tampilan 3D; gear lain kelas diabaikan. */
-export type GearLook = Partial<Record<GearSlot, GearDef | null>>;
+/** Tampilan gear per slot + lapisan kostum (vanity) opsional yang menimpa tampilan saja. */
+export type GearLook = Partial<Record<GearSlot, GearDef | null>> & {
+  costume?: CostumeLook | null;
+  /** Pemakai kostum perempuan → potongan pakaian/rambut versi cewek. */
+  costumeFem?: boolean;
+};
 export function gearLook(items: readonly GearItem[], role: RoleId): GearLook {
   const out: GearLook = {};
   for (const it of items) {

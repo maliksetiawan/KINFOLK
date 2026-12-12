@@ -8,7 +8,14 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-export type Piece = { geo: THREE.BufferGeometry; kind: "hair" | "cloth" | "trim" | "gold" | "gem" };
+export type Piece = {
+  geo: THREE.BufferGeometry;
+  kind: "hair" | "cloth" | "trim" | "gold" | "gem";
+  /** Rambut berkilau lembut (roughness rendah) — gaya pita berlapis. */
+  gloss?: boolean;
+  /** Rambut panjang berayun: bagian di bawah tinggi `top` (ruang tengkorak) ikut bergerak. */
+  sway?: { top: number };
+};
 /** Tinggi mata di ruang tengkorak (dipakai supaya tidak menutupi wajah). */
 export interface SkullInfo {
   eyeY: number;
@@ -127,10 +134,259 @@ function shell(info: SkullInfo, o: { front: number; side: number; back: number; 
   return g;
 }
 
+// ------------------------------------------------------------------ Helai pita meruncing (Monarch & Empress)
+/** Jari-jari kulit kepala per arah (dari permukaan kepala asli, dihaluskan) → akar helai menempel pas. */
+function scalpRadius(info: SkullInfo): (th: number, ph: number) => number {
+  const NT = 36;
+  const NP = 18;
+  let grid = new Float32Array(NT * NP);
+  const sf = info.surface;
+  if (sf) {
+    for (let k = 0; k < sf.pos.length; k += 3) {
+      const x = sf.pos[k];
+      const y = sf.pos[k + 1];
+      const z = sf.pos[k + 2];
+      const r = Math.hypot(x, y, z);
+      if (r < 0.3) continue;
+      const ti = Math.floor(((Math.atan2(x, z) + Math.PI) / (Math.PI * 2)) * NT) % NT;
+      const pi = Math.min(NP - 1, Math.floor((Math.acos(THREE.MathUtils.clamp(y / r, -1, 1)) / Math.PI) * NP));
+      grid[pi * NT + ti] = Math.max(grid[pi * NT + ti], r);
+    }
+  }
+  // Telinga/hidung diratakan & sel kosong diisi; lalu diburamkan supaya helai tidak patah-patah.
+  for (let i = 0; i < grid.length; i++) grid[i] = THREE.MathUtils.clamp(grid[i] || 1.08, 0.98, 1.2);
+  for (let pass = 0; pass < 2; pass++) {
+    const next = new Float32Array(grid.length);
+    for (let p = 0; p < NP; p++)
+      for (let t = 0; t < NT; t++) {
+        let sum = 0;
+        for (let dp = -1; dp <= 1; dp++) for (let dt = -1; dt <= 1; dt++) sum += grid[THREE.MathUtils.clamp(p + dp, 0, NP - 1) * NT + ((t + dt + NT) % NT)];
+        next[p * NT + t] = sum / 9;
+      }
+    grid = next;
+  }
+  return (th, ph) => {
+    const tf = ((((th + Math.PI) / (Math.PI * 2)) % 1) + 1) * NT - 0.5;
+    const pf = THREE.MathUtils.clamp((ph / Math.PI) * NP - 0.5, 0, NP - 1);
+    const t0 = Math.floor(tf);
+    const p0 = Math.floor(pf);
+    const p1 = Math.min(NP - 1, p0 + 1);
+    const g = (p: number, t: number) => grid[p * NT + (t % NT)];
+    const { lerp } = THREE.MathUtils;
+    return lerp(lerp(g(p0, t0), g(p0, t0 + 1), tf - t0), lerp(g(p1, t0), g(p1, t0 + 1), tf - t0), pf - p0);
+  };
+}
+
+/**
+ * Satu helai rambut: pita melengkung mengikuti CatmullRomCurve3. Pangkal menyempit (tertanam di helai lain),
+ * badan melebar, ujung meruncing ke 0. Penampang lensa beralur, selalu rebah menghadap ke luar.
+ * `sharp` 1 = meruncing sejak awal (jambul); lebih besar = tetap lebar sampai dekat ujung (rambut panjang).
+ */
+function ribbon(pts: THREE.Vector3[], width: number, thick: number, sharp = 1.6): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal");
+  const T = 14;
+  const S = 12;
+  const pos = new Float32Array((T + 1) * S * 3);
+  const idx: number[] = [];
+  const P = new THREE.Vector3();
+  const Tg = new THREE.Vector3();
+  const N = new THREE.Vector3();
+  const B = new THREE.Vector3();
+  for (let i = 0; i <= T; i++) {
+    const t = i / T;
+    curve.getPointAt(t, P);
+    curve.getTangentAt(t, Tg);
+    // Arah luar: dari pusat kepala; di bawah kepala dari sumbu tegak → pita panjang tidak terpelintir.
+    N.set(P.x, Math.max(0, P.y), P.z).normalize();
+    N.addScaledVector(Tg, -N.dot(Tg));
+    if (N.lengthSq() < 1e-6) N.set(0, 0, 1);
+    N.normalize();
+    B.crossVectors(Tg, N).normalize();
+    const tip = Math.pow(Math.max(0, 1 - Math.pow(t, sharp)), 0.8);
+    const root = 0.35 + 0.65 * THREE.MathUtils.smoothstep(t, 0, 0.3);
+    const w = (width / 2) * tip * root;
+    const h = (thick / 2) * (0.04 + 0.96 * tip) * root;
+    for (let j = 0; j < S; j++) {
+      const a = (j / S) * Math.PI * 2;
+      const c = Math.cos(a);
+      const sn = Math.sin(a);
+      // Sisi luar berselang-seling punggung & alur → terbaca sebagai untaian, bukan pita plastik polos.
+      const ridge = sn > 0 ? 1 + (j % 2 ? 0.3 : -0.3) : 0.5;
+      const o = (i * S + j) * 3;
+      pos[o] = P.x + B.x * c * w + N.x * sn * h * ridge;
+      pos[o + 1] = P.y + B.y * c * w + N.y * sn * h * ridge;
+      pos[o + 2] = P.z + B.z * c * w + N.z * sn * h * ridge;
+    }
+  }
+  for (let i = 0; i < T; i++)
+    for (let j = 0; j < S; j++) {
+      const a = i * S + j;
+      const b = i * S + ((j + 1) % S);
+      idx.push(a, a + S, b, b, a + S, b + S);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Penulis helai dalam koordinat bola kepala: θ = putaran (0 = depan, + = kiri karakter), φ = dari ubun-ubun ke bawah. */
+function strandKit(info: SkullInfo) {
+  const R = scalpRadius(info);
+  const at = (th: number, ph: number, k: number) =>
+    new THREE.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)).multiplyScalar(R(th, ph) * k);
+  /** φ untuk tinggi y (ujung poni sejajar mata). */
+  const phiAt = (y: number) => Math.acos(THREE.MathUtils.clamp(y / 1.12, -1, 1));
+  return { at, phiAt };
+}
+/** Acak tetap per indeks, −1..1 (bentuk rambut sama di setiap muat). */
+const jit = (i: number, k = 1) => (Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
+
+/** Monarch Messy Spiky Hair: baris helai bertumpuk dari tengkuk ke ubun-ubun, rebah di kepala lalu mencuat di ujung. */
+function monarchHair(info: SkullInfo): Piece[] {
+  const { at, phiAt } = strandKit(info);
+  const e = info.eyeY;
+  const geos: THREE.BufferGeometry[] = [];
+  const base = shell(info, { front: e + 0.6, side: e + 0.1, back: -0.6, thick: 0.05 });
+  if (base) geos.push(base);
+  // Baris: [jumlah, φ akar, φ ujung, θ minimum dari depan, angkatan, mencuat di ujung, lebar]
+  const rows: [number, number, number, number, number, number, number][] = [
+    [7, 1.2, 2.3, 1.95, 1.08, 0.3, 0.52],
+    [10, 0.85, 1.9, 1.45, 1.14, 0.34, 0.58],
+    [10, 0.42, 1.4, 0.95, 1.2, 0.36, 0.62],
+    [9, 0.04, 1.15, 0.4, 1.25, 0.34, 0.66],
+  ];
+  rows.forEach(([n, p0, p1, gapTh, lift, flick, w], r) => {
+    for (let i = 0; i < n; i++) {
+      const span = Math.PI * 2 - gapTh * 2;
+      const th = gapTh + ((i + 0.5 + jit(i, r + 2) * 0.25) / n) * span;
+      const dir = th < Math.PI ? 1 : -1; // menyapu ke belakang dari tiap sisi
+      const sweep = dir * (0.16 + Math.abs(jit(i, r + 9)) * 0.16);
+      const end = p1 + jit(i, r + 5) * 0.14;
+      const tip = at(th + sweep * 1.4, end, lift + flick);
+      tip.y += 0.06 + flick * 0.25;
+      geos.push(
+        ribbon([at(th, p0, 1), at(th + sweep * 0.2, THREE.MathUtils.lerp(p0, end, 0.35), lift + 0.03), at(th + sweep * 0.7, THREE.MathUtils.lerp(p0, end, 0.75), lift + 0.04), tip], w, 0.17),
+      );
+    }
+  });
+  // Poni (9): akar di ubun-ubun depan, menyapu miring menutupi dahi, ujung tepat di atas mata.
+  for (let i = 0; i < 9; i++) {
+    const s = i / 4 - 1;
+    const th = s * 0.95;
+    const sweep = (i % 3 === 1 ? -0.16 : 0.24) + jit(i, 4) * 0.08;
+    const tip = phiAt(e + 0.2 - Math.abs(s) * 0.12 + jit(i, 2) * 0.1);
+    const k = 1.1 + (i % 2) * 0.05;
+    geos.push(ribbon([at(th * 0.45, 0.22, 1.08), at(th * 0.85, 0.62, k + 0.1), at(th + sweep * 0.4, (0.62 + tip) / 2 + 0.1, k + 0.07), at(th + sweep, tip, k)], 0.46, 0.15));
+  }
+  // Jambul pusaran (4): melengkung naik lalu jatuh ke arah berbeda → siluet atas tidak rata.
+  for (const [th, end, up] of [[0.6, 0.95, 1.52], [-0.9, 1.0, 1.5], [2.3, 0.9, 1.52], [-2.5, 1.0, 1.5]]) {
+    geos.push(ribbon([at(th + 2.6, 0.1, 1.1), at(th, 0.14, 1.3), at(th, end * 0.6, up - 0.06), at(th + 0.25, end, up)], 0.44, 0.17));
+  }
+  // Satu helai melintang di atas poni.
+  geos.push(ribbon([at(0.15, 0.2, 1.15), at(-0.05, 0.6, 1.32), at(-0.35, 0.95, 1.32), at(-0.75, 1.2, 1.26)], 0.34, 0.14));
+  // Jambang runcing di depan telinga.
+  for (const sd of [-1, 1]) {
+    geos.push(ribbon([at(sd * 1.3, 0.8, 1.04), at(sd * 1.28, 1.2, 1.12), at(sd * 1.24, phiAt(e - 0.2), 1.08), at(sd * 1.12, phiAt(e - 0.6), 1.04)], 0.36, 0.12));
+    geos.push(ribbon([at(sd * 1.1, 0.65, 1.05), at(sd * 1.14, 1.05, 1.17), at(sd * 1.16, phiAt(e - 0.28), 1.12)], 0.34, 0.12));
+  }
+  return [{ geo: merge(geos), kind: "hair", gloss: true }];
+}
+
+/** Empress Long Layered Hair: helai lebar dari belahan tengah, menyelimuti kepala lalu menjuntai sampai punggung. */
+function empressHair(info: SkullInfo): Piece[] {
+  const { at, phiAt } = strandKit(info);
+  const e = info.eyeY;
+  const geos: THREE.BufferGeometry[] = [];
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const base = shell(info, { front: e + 0.62, side: e, back: -0.7, thick: 0.05 });
+  if (base) geos.push(base);
+  /** Juntaian di bawah kepala: rebah mengikuti tengkuk → pundak → punggung. */
+  const hang = (th: number, out: number, len: number): THREE.Vector3[] => {
+    const x = Math.sin(th);
+    const z = Math.min(Math.cos(th) * 1.1, -0.35);
+    return [
+      V(x * (1.12 + out), e - 1.2, z * (1 + out) - 0.05),
+      V(x * (1.12 + out), e - 2.0, Math.min(z, -0.8) - 0.55 - out),
+      V(x * (1.18 + out), e - 2.0 - len * 0.5, Math.min(z, -0.9) - 1.0 - out),
+      V(x * (1.12 + out), e - 2.0 - len, Math.min(z, -0.9) - 1.1 - out),
+    ];
+  };
+  // Lapisan dalam (7): mengisi celah di belakang leher.
+  for (let j = 0; j < 7; j++) {
+    const th = Math.PI + (j / 6 - 0.5) * 2.5;
+    geos.push(ribbon([at(th, 0.9, 1), at(th, 1.5, 1.08), ...hang(th, 0, 2.0 + jit(j, 3) * 0.3)], 0.66, 0.16, 4));
+  }
+  // Lapisan luar (16): dari belahan tengah, melengkung di sisi kepala, lalu jatuh ke punggung.
+  for (const sd of [-1, 1])
+    for (let k = 0; k < 8; k++) {
+      const f = k / 7;
+      const th = sd * THREE.MathUtils.lerp(1.62, 2.95, f);
+      // Akar berderet di garis belahan: depan → belakang ubun-ubun.
+      const p = THREE.MathUtils.lerp(0.5, -0.45, f);
+      const root = at(p >= 0 ? sd * 0.08 : Math.PI - sd * 0.08, Math.abs(p), 1.14);
+      const lift = 1.12 + (k % 2) * 0.05 + (sd > 0 ? 0.025 : 0);
+      geos.push(ribbon([root, at(th * THREE.MathUtils.lerp(0.55, 0.95, f), THREE.MathUtils.lerp(0.55, 0.6, f), lift + 0.07), at(th * THREE.MathUtils.lerp(0.85, 1, f), 1.0, lift + 0.05), at(th, 1.45, lift), ...hang(th, 0.08 + (k % 2) * 0.07 + (sd > 0 ? 0.03 : 0), 2.3 + jit(k, sd + 4) * 0.35)], 0.6, 0.17, 4));
+    }
+  // Poni berbulu (8): terbelah di tengah, makin ke tepi makin panjang.
+  for (const sd of [-1, 1])
+    for (let k = 0; k < 4; k++) {
+      const tip = phiAt(e + 0.22 - k * 0.1);
+      const th = sd * (0.06 + k * 0.24);
+      geos.push(ribbon([at(sd * 0.05, 0.42, 1.06), at(th * 0.8, 0.8, 1.16 + (k % 2) * 0.03), at(th + sd * 0.08, (0.8 + tip) / 2 + 0.08, 1.14), at(th + sd * (k % 2 ? 0.2 : 0.04), tip, 1.1)], 0.36, 0.12, 1.8));
+    }
+  // Helai hime: membingkai pipi sampai melewati bahu + pendamping lebih pendek.
+  for (const sd of [-1, 1]) {
+    geos.push(ribbon([at(sd * 0.1, 0.48, 1.06), at(sd * 0.95, 0.88, 1.18), at(sd * 1.2, 1.4, 1.17), V(sd * 1.06, e - 0.9, 0.4), V(sd * 1.0, e - 1.7, 0.55), V(sd * 0.92, e - 2.5, 0.85)], 0.5, 0.15, 3));
+    geos.push(ribbon([at(sd * 0.1, 0.44, 1.05), at(sd * 1.1, 0.85, 1.14), at(sd * 1.42, 1.4, 1.14), V(sd * 1.18, e - 0.8, 0.16), V(sd * 1.2, e - 1.5, 0.2)], 0.44, 0.14, 2.4));
+  }
+  return [{ geo: merge(geos), kind: "hair", gloss: true, sway: { top: e - 0.6 } }];
+}
+
+/**
+ * Ayunan rambut panjang (di vertex shader): makin jauh di bawah `sway.top` makin ikut berayun, kepala tetap diam.
+ * Dorongan ke belakang mengikuti kecepatan kepala. Dipasang di tiap klon model (callback tidak ikut ter-clone).
+ */
+export function installHairSway(mesh: THREE.Mesh) {
+  const sw = mesh.userData.sway as { top: number } | undefined;
+  if (!sw) return;
+  const uSway = { value: new THREE.Vector3(0, 0, sw.top) };
+  (mesh.material as THREE.Material).onBeforeCompile = (shader) => {
+    shader.uniforms.uSway = uSway;
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform vec3 uSway;").replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+      float hd = max(0.0, uSway.z - transformed.y);
+      float hb = hd * hd / (hd + 1.2);
+      transformed.z -= uSway.x * hb;
+      transformed.x += uSway.y * hb;
+      transformed.y += abs(uSway.x) * hb * 0.3;`,
+    );
+  };
+  const last = new THREE.Vector3();
+  let lastT = -1;
+  let swing = 0;
+  mesh.onBeforeRender = () => {
+    const now = performance.now() / 1000;
+    const dt = lastT < 0 ? 0 : now - lastT;
+    if (lastT >= 0 && dt < 0.004) return; // bayangan/kamera kedua di frame yang sama
+    lastT = now;
+    const m = mesh.matrixWorld.elements;
+    const speed = dt > 0 && dt < 0.5 ? Math.hypot(m[12] - last.x, m[14] - last.z) / dt : 0;
+    last.set(m[12], 0, m[14]);
+    swing += (Math.min(1, speed / 3) - swing) * Math.min(1, dt * 5);
+    uSway.value.x = swing * (0.4 + Math.sin(now * 8) * 0.07) + Math.max(0, Math.sin(now * 1.6)) * 0.015;
+    uSway.value.y = Math.sin(now * 1.3) * 0.015 + Math.sin(now * 6) * 0.04 * swing;
+  };
+}
+
 /** Gaya rambut cewek procedural memakai lapisan "licin" ini sebagai dasar (bukan rambut cepak). */
 const SLICK = (info: SkullInfo) => shell(info, { front: info.eyeY + 0.72, side: info.eyeY + 0.02, back: -0.7, bangs: 0.04, thick: 0.07 });
 
 export function hairPieces(id: string, info: SkullInfo): Piece[] {
+  if (id === "monarch") return monarchHair(info);
+  if (id === "empress") return empressHair(info);
   const geos: THREE.BufferGeometry[] = [];
   const ties: THREE.BufferGeometry[] = [];
   const push = (g: THREE.BufferGeometry | null) => g && geos.push(g);
@@ -237,6 +493,8 @@ export const HAIR_BASE: Record<string, string | null> = {
   mohawk: "buzz",
   spiky: "buzz",
   afro: "buzz",
+  monarch: null,
+  empress: null,
 };
 
 // ------------------------------------------------------------------ Penutup kepala

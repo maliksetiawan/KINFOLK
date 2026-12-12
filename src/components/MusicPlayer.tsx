@@ -16,8 +16,8 @@ const API_SRC = "https://www.youtube.com/iframe_api";
 /** "off" = pengunjung pernah menjeda → jangan putar otomatis lagi. */
 const STORAGE_KEY = "kinfolk-music";
 const VOLUME = 60;
-/** Halaman game (dunia 3D): musik web dimatikan di sini supaya tidak bertabrakan dengan game. */
-const isGamePath = (path: string | null) => !!path?.startsWith("/karakter/dunia");
+/** Halaman game (Pilih Karakter & dunia 3D): musik web dimatikan di sini — game punya pemutar sendiri (GameMusic). */
+const isGamePath = (path: string | null) => !!path?.startsWith("/karakter");
 /** Jeda sebelum pemutar dimuat otomatis, agar tampilan awal halaman tidak melambat. */
 const AUTOSTART_DELAY_MS = 1500;
 /** Waktu tunggu sebelum menganggap autoplay bersuara diblokir browser. */
@@ -429,7 +429,7 @@ export default function MusicPlayer({ playlist, tracks }: MusicPlayerProps) {
   }, [needle, queue, tracks]);
 
   return (
-    <div className="fixed bottom-4 right-4 z-[60] flex flex-col items-end sm:bottom-6 sm:right-6">
+    <div className={cn("fixed bottom-4 right-4 z-[60] flex flex-col items-end sm:bottom-6 sm:right-6", inGame && "hidden")}>
       {/* ------------------------------------------------ Panel playlist */}
       <motion.section
         aria-label="Soundtrack KINFOLK"

@@ -11,7 +11,7 @@ import { makeLeafCard, loadProp, rng, treeGeometry, windMaterial } from "./world
 import { bowPose, buildAssembly, loadCharacter, loadMocap, playMocap, poseFrame, releaseAssembly, type Assembly } from "./scene";
 import { lookKey, roles, type CharacterConfig } from "./config";
 import { equipWeapon, type Weapon } from "./weapons";
-import { dressGear, gearLookKey, styleWeapon, type GearDress } from "./gearVisuals";
+import { dressGear, gearLookKey, skinWeapon, styleWeapon, type GearDress } from "./gearVisuals";
 import { createWeaponAura, type WeaponAura } from "./aura";
 import { weaponVfx, type GearLook } from "./gear";
 
@@ -31,6 +31,8 @@ export interface Glade {
   setActive(active: boolean): void;
   /** Tampilkan karakter-karakter akun berdiri di lapangan (layar Pilih Karakter). */
   setRoster(list: RosterEntry[]): void;
+  /** Karakter yang sedang dipilih: kuda-kuda siap tempur + sorotan cahaya + cincin rune kelas + flourish. */
+  setSelected(slot: number | null): void;
   dispose(): void;
 }
 
@@ -46,7 +48,11 @@ export interface GladeOptions {
 const SPOTS = [new THREE.Vector3(-2.05, 0, -0.3), new THREE.Vector3(0, 0, 0.2), new THREE.Vector3(2.05, 0, -0.3)];
 /** Kuda-kuda siap tempur per kelas saat disorot kursor. */
 /** Gaya santai saat tidak disorot — tiap karakter beda (duduk, lipat tangan, dll). */
-const IDLES = ["sit", "fold", "idle", "phone", "talk"] as const;
+const IDLES = ["fold", "idle", "phone", "talk"] as const;
+/** Warna kelas untuk cincin rune karakter terpilih. */
+const CLASS_RING: Record<string, string> = { melee: "#f59e0b", ranged: "#06b6d4", mage: "#a855f7" };
+/** Gerak flourish singkat saat karakter dipilih. */
+const FLOURISH: Record<string, string> = { melee: "combo", mage: "spell", ranged: "guard" };
 /** Urutan titik untuk karakter yang ada: tengah dulu, lalu kiri, lalu kanan. */
 const FILL_ORDER = [1, 0, 2];
 const READY: Record<string, string> = { melee: "guard", mage: "spell", ranged: "idle" };
@@ -349,7 +355,7 @@ export function createGlade(canvas: HTMLCanvasElement, opts: GladeOptions = {}):
       map: keep(
         canvasTex(32, 32, (g) => {
           const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-          gr.addColorStop(0, "rgba(255,255,230,1)");
+          gr.addColorStop(0, "rgba(255,236,170,1)");
           gr.addColorStop(0.4, "rgba(255,240,170,0.5)");
           gr.addColorStop(1, "rgba(255,240,170,0)");
           g.fillStyle = gr;
@@ -389,17 +395,98 @@ export function createGlade(canvas: HTMLCanvasElement, opts: GladeOptions = {}):
     gone: boolean;
   };
   const spots = new Map<number, Spot>();
+  // ---- Sorotan karakter terpilih: spotlight lembut dari atas + berkas cahaya + cincin rune berputar.
+  let selectedSlot: number | null = null;
+  let flourishUntil = 0;
+  let clockNow = 0;
+  const spot = new THREE.SpotLight("#fff1c9", low ? 0 : 18, 9, 0.42, 0.6, 1.4);
+  spot.castShadow = false;
+  scene.add(spot, spot.target);
+  const shaftMat = keep(
+    new THREE.MeshBasicMaterial({
+      color: "#fff3cf",
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      map: keep(
+        canvasTex(8, 128, (g) => {
+          const gr = g.createLinearGradient(0, 0, 0, 128);
+          gr.addColorStop(0, "rgba(255,255,255,0)");
+          gr.addColorStop(0.6, "rgba(255,255,255,0.55)");
+          gr.addColorStop(1, "rgba(255,255,255,0.9)");
+          g.fillStyle = gr;
+          g.fillRect(0, 0, 8, 128);
+        }),
+      ),
+    }),
+  );
+  const shaft = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.35, 0.95, 4.2, 24, 1, true).translate(0, 2.1, 0)), shaftMat);
+  shaft.renderOrder = 5;
+  scene.add(shaft);
+  const runeTex = keep(
+    canvasTex(256, 256, (g) => {
+      g.translate(128, 128);
+      g.strokeStyle = "#ffffff";
+      g.lineWidth = 4;
+      for (const rad of [118, 96]) {
+        g.beginPath();
+        g.arc(0, 0, rad, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.lineWidth = 2.5;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        g.beginPath();
+        g.moveTo(Math.cos(a) * 96, Math.sin(a) * 96);
+        g.lineTo(Math.cos(a + (Math.PI * 2) / 3) * 96, Math.sin(a + (Math.PI * 2) / 3) * 96);
+        g.stroke();
+      }
+      g.font = "bold 20px serif";
+      g.fillStyle = "#ffffff";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      const glyphs = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃ";
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        g.save();
+        g.rotate(a);
+        g.fillText(glyphs[i], 0, -107);
+        g.restore();
+      }
+    }),
+  );
+  const runeMat = keep(new THREE.MeshBasicMaterial({ map: runeTex, color: "#f59e0b", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const rune = new THREE.Mesh(keep(new THREE.PlaneGeometry(1.9, 1.9).rotateX(-Math.PI / 2)), runeMat);
+  rune.position.y = 0.04;
+  scene.add(rune);
   const auraBody = new THREE.Vector3();
   const auraHand = new THREE.Vector3();
   const ringGeo = keep(new THREE.RingGeometry(0.55, 0.72, 48).rotateX(-Math.PI / 2));
   const hitGeo = keep(new THREE.CylinderGeometry(0.55, 0.55, 2.1, 10).translate(0, 1.05, 0));
-  // Tunggul kayu (tinggi 1, alas di y=0; diskalakan per karakter).
-  const logGeo = keep(new THREE.CylinderGeometry(0.3, 0.36, 1, 14).translate(0, 0.5, 0));
-  const logMat = keep(new THREE.MeshStandardMaterial({ color: "#6b4a2f", roughness: 0.95 }));
   const hitMat = keep(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
   const labelTexOf = (e: RosterEntry, color: string) =>
     canvasTex(512, 256, (g) => {
       g.textAlign = "center";
+      if (e.config) {
+        // Badge gelap halus berbingkai amber supaya teks terbaca di atas latar hutan terang.
+        const rr = (x: number, y: number, w: number, h: number, rad: number) => {
+          g.beginPath();
+          g.moveTo(x + rad, y);
+          g.arcTo(x + w, y, x + w, y + h, rad);
+          g.arcTo(x + w, y + h, x, y + h, rad);
+          g.arcTo(x, y + h, x, y, rad);
+          g.arcTo(x, y, x + w, y, rad);
+          g.closePath();
+        };
+        rr(36, 14, 440, 214, 28);
+        g.fillStyle = "rgba(2,6,23,0.75)";
+        g.fill();
+        g.lineWidth = 3;
+        g.strokeStyle = "rgba(245,158,11,0.35)";
+        g.stroke();
+      }
       g.shadowColor = "rgba(0,0,0,0.85)";
       g.shadowBlur = 14;
       if (e.config) {
@@ -470,7 +557,8 @@ export function createGlade(canvas: HTMLCanvasElement, opts: GladeOptions = {}):
       const labelMat = new THREE.SpriteMaterial({ map: labelTexOf(e, color), transparent: true, depthWrite: false, depthTest: false, fog: false });
       const label = new THREE.Sprite(labelMat);
       label.scale.set(1.6, 0.8, 1);
-      label.position.y = !e.config ? 1.1 : idle === "sit" ? 1.82 : 2.2;
+      // ±0,5 m di atas kepala (lebih tinggi lagi bila bersayap) → tidak menutupi wajah/mahkota.
+      label.position.y = !e.config ? 1.1 : 2.7 + (e.gear?.costume?.wings ? 0.3 : 0);
       label.renderOrder = 10;
       const hit = new THREE.Mesh(hitGeo, hitMat);
       group.add(ring, label, hit);
@@ -487,18 +575,6 @@ export function createGlade(canvas: HTMLCanvasElement, opts: GladeOptions = {}):
             if ((o as THREE.Mesh).isMesh) o.castShadow = !low;
           });
           group.add(asm.root);
-          if (idle === "sit") {
-            // Batang kayu untuk duduk: setinggi pinggul saat duduk, sedikit di belakang.
-            const hips = asm.instances[0].base.find(({ bone }) => /hips/i.test(bone.name))?.bone;
-            const hy = hips ? hips.getWorldPosition(new THREE.Vector3()).y - group.position.y : 0.9;
-            const top = Math.max(0.25, hy - 0.5);
-            const seat = new THREE.Mesh(logGeo, logMat);
-            seat.scale.set(1, top, 1);
-            seat.position.set(0, 0, -0.32);
-            seat.castShadow = seat.receiveShadow = !low;
-            group.add(seat);
-            sp.seat = seat;
-          }
           playMocap(asm, idle, 0.05); // blend > 0: poseFrame membagi dengan waktu blend
           group.updateMatrixWorld(true);
           for (const inst of asm.instances) poseFrame(inst, 0.1, sp.t0);
@@ -506,13 +582,13 @@ export function createGlade(canvas: HTMLCanvasElement, opts: GladeOptions = {}):
           sp.asm = asm;
           // Gear yang dipakai: tubuh, senjata bertema & aura (sama seperti di dunia).
           sp.dress = dressGear(asm.instances[0].model, e.gear);
-          sp.weapon = styleWeapon(equipWeapon(asm.instances[0].model, cfg.role), e.gear?.weapon);
+          sp.weapon = skinWeapon(styleWeapon(equipWeapon(asm.instances[0].model, cfg.role), e.gear?.weapon), e.gear?.costume?.weaponSkin);
           const theme = weaponVfx(e.gear?.weapon);
           if (theme && theme.tier > 0) {
             sp.aura = createWeaponAura(scene, low);
             sp.aura.set(theme);
           }
-          if (sp.hovered) playMocap(asm, READY[cfg.role] ?? "idle", 0.3);
+          if (sp.hovered || sp.slot === selectedSlot) playMocap(asm, READY[cfg.role] ?? "idle", 0.3);
         })
         .catch((err) => console.error("[glade] gagal memuat karakter", err));
     }
@@ -538,7 +614,7 @@ export function createGlade(canvas: HTMLCanvasElement, opts: GladeOptions = {}):
       const on = sp.slot === slot;
       if (on === sp.hovered) continue;
       sp.hovered = on;
-      if (sp.asm && sp.role) playMocap(sp.asm, on ? (READY[sp.role] ?? "idle") : sp.idle, on ? 0.25 : 0.45);
+      if (sp.asm && sp.role && sp.slot !== selectedSlot) playMocap(sp.asm, on ? (READY[sp.role] ?? "idle") : sp.idle, on ? 0.25 : 0.45);
     }
     opts.onHover?.(slot);
   };
@@ -554,7 +630,44 @@ export function createGlade(canvas: HTMLCanvasElement, opts: GladeOptions = {}):
     canvas.addEventListener("click", onClick);
   }
 
+  const setSelected = (slot: number | null) => {
+    if (slot === selectedSlot) return;
+    const prev = selectedSlot !== null ? spots.get(selectedSlot) : undefined;
+    selectedSlot = slot;
+    if (prev?.asm && prev.role) playMocap(prev.asm, prev.hovered ? (READY[prev.role] ?? "idle") : prev.idle, 0.4);
+    const sp = slot !== null ? spots.get(slot) : undefined;
+    if (sp?.asm && sp.role) {
+      // Flourish senjata singkat, lalu kuda-kuda siap tempur.
+      playMocap(sp.asm, FLOURISH[sp.role] ?? "idle", 0.2);
+      flourishUntil = clockNow + 1.3;
+    }
+  };
+  const updateSelection = (dt: number, t: number) => {
+    clockNow = t;
+    const sp = selectedSlot !== null ? spots.get(selectedSlot) : undefined;
+    const on = !!(sp && sp.role);
+    if (sp && on) {
+      const p = sp.group.position;
+      shaft.position.set(p.x, 0, p.z);
+      rune.position.set(p.x, 0.04, p.z);
+      spot.position.set(p.x, 6.5, p.z + 0.8);
+      spot.target.position.set(p.x, 0, p.z);
+      runeMat.color.set(CLASS_RING[sp.role!] ?? "#f59e0b");
+      if (flourishUntil && t > flourishUntil) {
+        flourishUntil = 0;
+        if (sp.asm) playMocap(sp.asm, READY[sp.role!] ?? "idle", 0.35);
+      }
+    }
+    const k = 1 - Math.exp(-dt * 5);
+    shaftMat.opacity += ((on ? 0.13 : 0) - shaftMat.opacity) * k;
+    runeMat.opacity += ((on ? 0.85 : 0) - runeMat.opacity) * k;
+    spot.intensity += ((on && !low ? 18 : 0) - spot.intensity) * k;
+    rune.rotation.y = t * 0.5;
+    rune.scale.setScalar(1 + Math.sin(t * 2) * 0.03);
+  };
+
   const updateRoster = (dt: number, t: number) => {
+    updateSelection(dt, t);
     for (const sp of spots.values()) {
       sp.hover += ((sp.hovered ? 1 : 0) - sp.hover) * (1 - Math.exp(-dt * 8));
       sp.ringMat.opacity = 0.3 + sp.hover * 0.55 + Math.sin(t * 2 + sp.t0) * 0.05;
@@ -627,6 +740,7 @@ export function createGlade(canvas: HTMLCanvasElement, opts: GladeOptions = {}):
 
   return {
     setRoster,
+    setSelected,
     setActive(next) {
       if (next === active || disposed) return;
       active = next;

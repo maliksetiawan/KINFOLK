@@ -3,7 +3,8 @@
 // Kartu slot gear (menu profil) + drawer "Inventory & Enhance Gear".
 
 import { useMemo, useState } from "react";
-import { Coins, Loader2, Plus, Sparkles, X } from "lucide-react";
+import { Coins, Droplets, Flame, Loader2, Plus, ScrollText, Sparkles, X } from "lucide-react";
+import { SCROLL_PRICE } from "@/lib/character/skills";
 import type { RoleId } from "@/lib/character/config";
 import {
   canEquip,
@@ -15,6 +16,7 @@ import {
   gearDef,
   itemLines,
   MAX_GEAR_LEVEL,
+  maxGearLevel,
   RARITY_STYLE,
   ROLE_GEAR,
   SLOT_NAME,
@@ -28,8 +30,9 @@ import {
 } from "@/lib/character/gear";
 import { cn } from "@/lib/format";
 import { GearIcon } from "./GearIcon";
+import { SkillIcon } from "./SkillIcon";
 
-const RANK: Record<Rarity, number> = { SSR: 0, SR: 1, R: 2, Common: 3 };
+const RANK: Record<Rarity, number> = { MYTHIC: -1, SSR: 0, SR: 1, R: 2, Common: 3 };
 
 /** Badge "Element" & "Aura" untuk senjata utama (efek serangan & aura tubuh). */
 export function VfxBadges({ def, compact }: { def: GearDef; compact?: boolean }) {
@@ -60,7 +63,7 @@ export function GearCard({ slot, item, onOpen }: { slot: GearSlot; item: GearIte
     <button
       type="button"
       onClick={onOpen}
-      className={cn("arise-panel flex w-full items-center gap-3 p-3 text-left transition hover:brightness-125", !def && "opacity-75")}
+      className={cn("arise-panel flex w-full items-center gap-3 p-3 text-left transition hover:brightness-125", !def && "opacity-75", def?.rarity === "MYTHIC" && "mythic-frame")}
       style={r ? { borderColor: r.color, boxShadow: `inset 0 0 22px ${r.glow}` } : undefined}
     >
       <span className="relative grid size-12 shrink-0 place-items-center rounded-sm" style={{ background: r ? `linear-gradient(135deg, ${r.color}55, rgba(0,0,0,0.4))` : "rgba(255,255,255,0.05)" }}>
@@ -89,6 +92,7 @@ export function GearDrawer({
   items,
   coins,
   enh,
+  cores = null,
   readOnly,
   onClose,
   onEquip,
@@ -99,6 +103,8 @@ export function GearDrawer({
   items: GearItem[];
   coins: number | null;
   enh: number | null;
+  /** Abyssal Core (null = belum dimuat / SQL lama). */
+  cores?: number | null;
   readOnly: boolean;
   onClose: () => void;
   onEquip: (gearId: number | null) => Promise<void>;
@@ -134,10 +140,10 @@ export function GearDrawer({
     }
   };
 
-  const cost = def && sel && sel.level < MAX_GEAR_LEVEL ? enhanceCost(def.rarity, sel.level) : null;
-  const canPay = cost && (coins ?? 0) >= cost.coins && (enh ?? 0) >= cost.shards;
+  const cost = def && sel && sel.level < maxGearLevel(def.rarity) ? enhanceCost(def.rarity, sel.level) : null;
+  const canPay = cost && (coins ?? 0) >= cost.coins && (enh ?? 0) >= cost.shards && (cores ?? 0) >= cost.cores;
   const now = def && sel ? itemLines(def, sel.level) : [];
-  const next = def && sel && sel.level < MAX_GEAR_LEVEL ? itemLines(def, sel.level + 1) : null;
+  const next = def && sel && sel.level < maxGearLevel(def.rarity) ? itemLines(def, sel.level + 1) : null;
 
   return (
     <div className="fixed inset-0 z-[96] flex justify-end bg-black/55 backdrop-blur-[2px]" onClick={onClose}>
@@ -160,6 +166,11 @@ export function GearDrawer({
             <span className="inline-flex items-center gap-1 text-cyan-100" title="Enhancement Shards">
               <Sparkles className="size-3.5 text-cyan-300" aria-hidden /> {fmt(enh ?? 0)}
             </span>
+            {cores !== null && cores > 0 && (
+              <span className="inline-flex items-center gap-1 text-rose-100" title="Abyssal Core — enhance MYTHIC +20 → +30">
+                <Flame className="size-3.5 text-rose-400" aria-hidden /> {fmt(cores)}
+              </span>
+            )}
             <button type="button" onClick={onClose} aria-label="Tutup" className="grid size-8 place-items-center rounded-md text-white/75 hover:bg-white/10">
               <X className="size-5" aria-hidden />
             </button>
@@ -168,7 +179,7 @@ export function GearDrawer({
 
         {/* Daftar item */}
         <div className="grid max-h-[40%] grid-cols-4 gap-2 overflow-y-auto border-b border-white/10 p-3 sm:grid-cols-5">
-          {list.length === 0 && <p className="col-span-full py-6 text-center text-xs text-white/55">Belum punya gear {SLOT_NAME[slot]}. Kalahkan bos di Portal Arena, beli di Merchant Market, atau buka Astral Summon Chest.</p>}
+          {list.length === 0 && <p className="col-span-full py-6 text-center text-xs text-white/55">Belum punya gear {SLOT_NAME[slot]}. Kalahkan bos di zona monster, beli di Merchant Market, atau buka Astral Summon Chest.</p>}
           {list.map((it) => {
             const d = gearDef(it.item)!;
             const r = RARITY_STYLE[d.rarity];
@@ -180,7 +191,7 @@ export function GearDrawer({
                 onClick={() => setPick(it.id)}
                 aria-pressed={pick === it.id}
                 title={`${d.name} [${d.rarity}] Lv. ${it.level}${ok ? "" : ` · khusus ${d.role}`}`}
-                className={cn("relative grid aspect-square place-items-center rounded-sm border transition", pick === it.id ? "ring-2 ring-white" : "hover:brightness-125", !ok && "opacity-40 grayscale")}
+                className={cn("relative grid aspect-square place-items-center rounded-sm border transition", pick === it.id ? "ring-2 ring-white" : "hover:brightness-125", !ok && "opacity-40 grayscale", d.rarity === "MYTHIC" && "mythic-frame")}
                 style={{ borderColor: r.color, background: `linear-gradient(135deg, ${r.color}44, rgba(0,0,0,0.5))`, boxShadow: `inset 0 0 12px ${r.glow}` }}
               >
                 {<GearIcon sprite={d.sprite} className="absolute inset-0 h-full w-full" />}
@@ -208,7 +219,7 @@ export function GearDrawer({
                   </p>
                   <p className="text-lg font-bold leading-tight">{def.name}</p>
                   <p className="text-xs text-white/65">
-                    Lv. <b className="text-white">{sel.level}</b> / {MAX_GEAR_LEVEL}
+                    Lv. <b className="text-white">{sel.level}</b> / {def ? maxGearLevel(def.rarity) : MAX_GEAR_LEVEL}
                   </p>
                   <VfxBadges def={def} />
                 </div>
@@ -248,11 +259,16 @@ export function GearDrawer({
                     disabled={busy || readOnly || !canPay}
                     onClick={() => act(() => onEnhance(sel.id))}
                     className="arise-btn inline-flex items-center gap-2 border-amber-300/60 bg-amber-500/70 px-4 py-2 text-xs font-bold tracking-wide text-black hover:bg-amber-400 disabled:opacity-40"
-                    title={canPay ? undefined : "Koin / Enhancement Shards tidak cukup"}
+                    title={canPay ? undefined : cost.cores ? "Koin / Enhancement Shards / Abyssal Core tidak cukup (Abyssal Core: drop Demon Overlord)" : "Koin / Enhancement Shards tidak cukup"}
                   >
                     Enhance → Lv. {sel.level + 1}
                     <span className="inline-flex items-center gap-1 font-semibold">
                       <Coins className="size-3" aria-hidden /> {fmt(cost.coins)} · <Sparkles className="size-3" aria-hidden /> {cost.shards}
+                      {cost.cores > 0 && (
+                        <>
+                          {" "}· <Flame className="size-3" aria-hidden /> {cost.cores} Core
+                        </>
+                      )}
                     </span>
                   </button>
                 ) : (
@@ -261,7 +277,7 @@ export function GearDrawer({
                 {busy && <Loader2 className="size-4 animate-spin self-center text-sky-200" aria-hidden />}
               </div>
               {error && <p className="mt-2 text-[11px] text-rose-300">{error}</p>}
-              <p className="mt-3 text-[11px] text-white/45">Enhance: +15% stat datar per level (maks Lv. {MAX_GEAR_LEVEL}). Enhancement Shards didapat dari monster di Portal Arena.</p>
+              <p className="mt-3 text-[11px] text-white/45">Enhance: +15% stat datar per level (maks Lv. {MAX_GEAR_LEVEL}, MYTHIC Lv. 30). Enhancement Shards didapat dari monster di luar plaza.</p>
             </>
           ) : (
             <p className="text-xs text-white/55">Pilih gear di atas.</p>
@@ -274,6 +290,9 @@ export function GearDrawer({
 }
 
 /** Tab "Weapons & Artifacts" di Merchant Market: beli gear R/SR/Common + Astral Summon Chest (peluang SSR). */
+/** Harga potion (koin) — SAMA dengan price di game_buy_potions (rpg-dunia.sql). */
+export const POTION_PRICE = 60;
+
 export function GearShop({
   role,
   coins,
@@ -281,8 +300,18 @@ export function GearShop({
   lastChest,
   onBuy,
   onChest,
+  scrolls = null,
+  onScrolls,
+  potions = null,
+  onPotions,
 }: {
   role: RoleId;
+  /** Skill Scroll yang dimiliki (null = tidak ditampilkan). */
+  scrolls?: number | null;
+  onScrolls?: (qty: number) => void;
+  /** Stok potion (null = tidak ditampilkan). */
+  potions?: { hp: number; mp: number } | null;
+  onPotions?: (kind: "hp" | "mp", qty: number) => void;
   coins: number;
   busy: string | null;
   /** Hasil Astral Summon Chest terakhir (id katalog). */
@@ -302,6 +331,62 @@ export function GearShop({
           <Coins className="size-3.5" aria-hidden /> {fmt(coins)}
         </span>
       </div>
+
+      {/* Skill Scroll */}
+      {onScrolls && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-sky-300/30 bg-sky-400/[0.07] p-4">
+          <span className="grid size-12 place-items-center rounded-xl bg-black/30 text-sky-200">
+            <ScrollText className="size-6" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-white">Skill Scroll</p>
+            <p className="text-xs text-silver-300">Bahan upgrade level skill (Lv. 1–5) di Profil [C] → Skills. Juga drop dari bos & elite. Punya: {scrolls ?? 0}</p>
+          </div>
+          {[1, 5].map((q) => (
+            <button
+              key={q}
+              type="button"
+              disabled={busy !== null || coins < SCROLL_PRICE * q}
+              onClick={() => onScrolls(q)}
+              className="inline-flex items-center gap-1 rounded-full bg-sky-300/20 px-3 py-1.5 text-xs font-semibold text-sky-100 transition hover:bg-sky-300/30 disabled:opacity-40"
+            >
+              {busy === `scroll${q}` ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Coins className="size-3.5" aria-hidden />}
+              ×{q} · {fmt(SCROLL_PRICE * q)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Potion HP / MP — slot [1] & [2] di action bar */}
+      {onPotions && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(["hp", "mp"] as const).map((k) => (
+            <div key={k} className={cn("flex flex-wrap items-center gap-3 rounded-2xl border p-4", k === "hp" ? "border-rose-300/30 bg-rose-400/[0.07]" : "border-sky-300/30 bg-sky-400/[0.07]")}>
+              <span className={cn("grid size-12 place-items-center overflow-hidden rounded-xl bg-black/30", k === "hp" ? "text-rose-300" : "text-sky-300")}>
+                <SkillIcon icon={k === "hp" ? "hp_potion" : "mp_potion"} size={48} fallback={<Droplets className="size-6" aria-hidden />} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-white">{k === "hp" ? "HP Potion" : "MP Potion"}</p>
+                <p className="text-[11px] text-silver-300">
+                  {k === "hp" ? "Pulihkan 35% HP" : "Pulihkan 40% MP"} · tombol [{k === "hp" ? "1" : "2"}] · punya {potions?.[k] ?? 0}
+                </p>
+              </div>
+              {[1, 5].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={busy !== null || coins < POTION_PRICE * q}
+                  onClick={() => onPotions(k, q)}
+                  className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 disabled:opacity-40"
+                >
+                  {busy === `potion-${k}${q}` ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Coins className="size-3.5" aria-hidden />}
+                  ×{q} · {fmt(POTION_PRICE * q)}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Astral Summon Chest */}
       <div className="relative overflow-hidden rounded-2xl border border-amber-300/40 bg-[linear-gradient(135deg,rgba(251,191,36,0.18),rgba(168,85,247,0.15))] p-4">
@@ -368,7 +453,7 @@ export function GearShop({
           );
         })}
       </div>
-      <p className="text-[11px] text-silver-500">Gear SSR tidak dijual — hanya dari Astral Summon Chest & bos Portal Arena (Treant Lv. 45+ = SR/SSR; Golem & Kerangka Ksatria = R/SR).</p>
+      <p className="text-[11px] text-silver-500">Gear SSR tidak dijual — hanya dari Astral Summon Chest & bos zona monster (Treant Lv. 45+ = SR/SSR; Golem & Kerangka Ksatria = R/SR).</p>
     </div>
   );
 }

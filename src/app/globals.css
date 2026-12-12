@@ -662,3 +662,123 @@ html.gauntlet-cursor canvas[style*="grab"] {
 @media (prefers-reduced-motion: reduce) {
   .gear-drop-card, .gear-drop-title { animation: none; }
 }
+
+/* Banner nama zona (Kinfolk Realm): muncul, diam sebentar, lalu memudar. */
+@keyframes zone-banner {
+  0% { opacity: 0; transform: translateY(-10px); letter-spacing: 0.6em; }
+  14% { opacity: 1; transform: translateY(0); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-4px); }
+}
+.zone-banner { animation: zone-banner 3.4s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .zone-banner { animation-duration: 0.01s; animation-delay: 3s; } }
+
+/* Bingkai kartu MYTHIC: kilau Crimson-Gold Celestial yang mengalir di tepi. */
+@keyframes mythic-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+.mythic-frame {
+  position: relative;
+  border-color: transparent !important;
+}
+.mythic-frame::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f43f5e, #fbbf24, #fff1c2, #f43f5e, #fbbf24);
+  background-size: 200% 100%;
+  animation: mythic-shimmer 2.4s linear infinite;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mythic-frame::before {
+    animation: none;
+  }
+}
+
+/* ---------------------------------------------------------------- Login Realms of the Abyss (AbyssBackdrop) */
+@keyframes abyss-swirl {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes abyss-eclipse {
+  0%,
+  100% {
+    opacity: 0.85;
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.05);
+  }
+}
+@keyframes abyss-chain {
+  0%,
+  100% {
+    transform: rotate(-1.2deg);
+  }
+  50% {
+    transform: rotate(1.2deg);
+  }
+}
+@keyframes abyss-border {
+  to {
+    background-position: 200% 0;
+  }
+}
+@keyframes abyss-breathe {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.04);
+  }
+}
+.abyss-breathe {
+  animation: abyss-breathe 20s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.abyss-swirl {
+  animation: abyss-swirl 140s linear infinite;
+}
+.abyss-swirl-rev {
+  animation: abyss-swirl 190s linear infinite reverse;
+}
+.abyss-eclipse {
+  animation: abyss-eclipse 7s ease-in-out infinite;
+}
+.abyss-storm {
+  animation: abyss-swirl 70s linear infinite;
+  transform-origin: center;
+}
+.abyss-chain {
+  animation: abyss-chain 9s ease-in-out infinite;
+}
+.abyss-card-border {
+  background: linear-gradient(110deg, #8b5cf6aa, #dc2626aa, #8b5cf6aa, #dc2626aa);
+  background-size: 200% 100%;
+  animation: abyss-border 8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .abyss-swirl,
+  .abyss-swirl-rev,
+  .abyss-eclipse,
+  .abyss-storm,
+  .abyss-chain,
+  .abyss-breathe,
+  .abyss-card-border {
+    animation: none;
+  }
+}

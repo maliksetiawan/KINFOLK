@@ -15,12 +15,14 @@
 import * as THREE from "three";
 import type { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clampLevel, type CharacterConfig } from "./config";
-import { defenseK, foeScale } from "./progression";
-import { skillById, type Loadout } from "./skills";
-import type { WeaponVfx } from "./gear";
+import { defenseK, foeScale, skillManaCost } from "./progression";
+import { MARK_LABEL, SKILL_MAX_LEVEL, skillById, skillCdCut, skillPower, type Loadout, type MarkType } from "./skills";
+import type { WeaponKind, WeaponVfx } from "./gear";
 import { createBeam, createChains, createLightning, createDebris, createExplosionBall, createGhostTrail, createGroundWave, createMeteor, createRingPulse, createRuneCircle, createSkyBeam, createStarfall, createStunStars, createTrapCrystal, createVortex, disposeSkillLights, warmSkillLights } from "./skillVfx";
-import { buildEnemy, ENEMY_COLOR, WHITE, type EnemyModel } from "./enemies";
+import { baseFoe, buildEnemy, ENEMY_COLOR, VARIANTS, WHITE, type EnemyModel } from "./enemies";
+import { playSfx } from "./audio";
 import { createDarkAuraExplosion, createShockwave, createSlashArc, softTexture, type Vfx } from "./vfx";
+import { createBladeDomain, createDrone, createLaser, createPlasmaCannon, createShadowFlash, createShardBurst, createSupernova, createTimeDome } from "./awakenVfx";
 
 // ------------------------------------------------------------------ Gaya bertarung
 export type CombatStyle = "melee" | "ranged" | "mage";
@@ -38,7 +40,21 @@ export function combatStyleOf(c: CharacterConfig): CombatStyle {
 
 // ------------------------------------------------------------------ API
 /** Data musuh lapangan — id & hadiah per kill SAMA dengan game_field_loot() di server. */
-export const FOES: Record<string, { name: string; hp: number; atk: number; coins: number; exp: number; aggro: number }> = {
+export interface FoeSpec {
+  name: string;
+  hp: number;
+  atk: number;
+  coins: number;
+  exp: number;
+  aggro: number;
+  /** Level tetap jenis ini (±1); bos tepat di level ini. */
+  lv?: number;
+  /** Mini-boss (HP ×8) atau World Boss (HP ×24, multi-bar). */
+  boss?: "mini" | "world";
+  /** Dunia asal (panduan monster). */
+  map?: string;
+}
+export const FOES: Record<string, FoeSpec> = {
   mushroom: { name: "Jamur Racun", hp: 60, atk: 7, coins: 3, exp: 6, aggro: 6 },
   slime: { name: "Slime Bayangan", hp: 80, atk: 8, coins: 4, exp: 8, aggro: 7 },
   bat: { name: "Kelelawar Senja", hp: 70, atk: 10, coins: 5, exp: 10, aggro: 11 },
@@ -51,7 +67,25 @@ export const FOES: Record<string, { name: string; hp: number; atk: number; coins
   skel_rogue: { name: "Kerangka Pemanah", hp: 100, atk: 12, coins: 7, exp: 13, aggro: 13 },
   skel_mage: { name: "Kerangka Penyihir", hp: 120, atk: 14, coins: 9, exp: 17, aggro: 12 },
   skel_warrior: { name: "Kerangka Ksatria", hp: 240, atk: 16, coins: 13, exp: 24, aggro: 9 },
+  // ---- 6 dunia: monster & level sesuai dunianya.
+  forest_slime: { name: "Forest Slime", hp: 80, atk: 8, coins: 4, exp: 9, aggro: 7, lv: 2, map: "woods" },
+  dire_wolf: { name: "Dire Wolf", hp: 140, atk: 13, coins: 7, exp: 16, aggro: 10, lv: 7, map: "woods" },
+  goblin_scout: { name: "Goblin Scout", hp: 120, atk: 13, coins: 9, exp: 22, aggro: 13, lv: 12, map: "woods" },
+  cursed_skeleton: { name: "Cursed Skeleton", hp: 120, atk: 12, coins: 11, exp: 30, aggro: 10, lv: 18, map: "ruins" },
+  stone_golem: { name: "Ancient Stone Golem", hp: 320, atk: 17, coins: 18, exp: 55, aggro: 8, lv: 24, map: "ruins" },
+  fallen_paladin: { name: "Fallen Paladin", hp: 260, atk: 17, coins: 24, exp: 75, aggro: 9, lv: 29, map: "ruins" },
+  frost_wolf: { name: "Frost Wolf", hp: 150, atk: 14, coins: 15, exp: 48, aggro: 11, lv: 33, map: "frost" },
+  ice_golem: { name: "Ice Crystal Golem", hp: 340, atk: 18, coins: 26, exp: 95, aggro: 8, lv: 39, map: "frost" },
+  glacier_valkyrie: { name: "Glacier Valkyrie", hp: 300, atk: 19, coins: 70, exp: 450, aggro: 12, lv: 45, boss: "mini", map: "frost" },
+  fire_salamander: { name: "Fire Salamander", hp: 150, atk: 15, coins: 19, exp: 70, aggro: 11, lv: 47, map: "ignis" },
+  magma_brute: { name: "Magma Brute", hp: 360, atk: 19, coins: 32, exp: 140, aggro: 8, lv: 51, map: "ignis" },
+  inferno_drake: { name: "Inferno Drake", hp: 320, atk: 21, coins: 90, exp: 650, aggro: 14, lv: 55, boss: "mini", map: "ignis" },
+  shadow_fiend: { name: "Shadow Fiend", hp: 140, atk: 16, coins: 24, exp: 100, aggro: 13, lv: 56, map: "crater" },
+  demon_knight: { name: "Abyssal Demon Knight", hp: 280, atk: 19, coins: 42, exp: 200, aggro: 10, lv: 58, map: "crater" },
+  demon_overlord: { name: "Demon Overlord", hp: 450, atk: 23, coins: 250, exp: 3000, aggro: 12, lv: 60, boss: "world", map: "crater" },
 };
+/** Jumlah bar HP world boss. */
+export const WORLD_BOSS_BARS = 5;
 
 export const MANA_MAX = 100;
 export const SKILL_COST = 25;
@@ -73,8 +107,25 @@ export interface CombatHud {
   /** Pingsan (menunggu bangkit di plaza). */
   down: boolean;
   /** Musuh terdekat yang sedang dilawan. */
-  target: { name: string; hp: number; max: number } | null;
+  target: { name: string; hp: number; max: number; lv: number; element: FoeElement; dist: number; boss: boolean; bars?: number } | null;
 }
+
+/** Elemen monster (indikator di bingkai HP target). */
+export type FoeElement = "fire" | "earth" | "nature" | "shadow" | "arcane" | "poison" | "wind" | "ice";
+export const FOE_ELEMENT: Record<string, FoeElement> = {
+  mushroom: "poison",
+  slime: "shadow",
+  bat: "wind",
+  wisp: "fire",
+  wolf: "wind",
+  boar: "earth",
+  golem: "earth",
+  treant: "nature",
+  skel_minion: "shadow",
+  skel_rogue: "shadow",
+  skel_mage: "arcane",
+  skel_warrior: "shadow",
+};
 export type CombatInput = "attack" | "skill" | "skill2" | "ult" | "dash";
 
 /** Statistik tempur dari progression.combatProfile (selain hp/atk semuanya opsional). */
@@ -98,15 +149,28 @@ export interface FieldCombat {
   /** critMul = pengali damage kritikal (dasar 1.5, naik dengan Agility & bonus gelar). level = kunci skill. */
   /** `level` = level pemain: monster lapangan menyesuaikan (kurva eksponensial yang sama). */
   /** `vfx` = tema efek dari senjata utama (warna serangan, efek kena, aura). */
-  setFighter(f: { stats: FighterStats; style: CombatStyle; level: number; critMul?: number; loadout?: Loadout; vfx?: WeaponVfx | null } | null): void;
+  /** `skillLevels` = level skill (1–5) per id: damage +15%/lv, cooldown −0,5 dtk/lv, Lv 5 = Awakened. */
+  /** `kind` = tipe bentuk senjata (palu, kapak, sabit, orb…) → gaya animasi & VFX serangan dasar (damage tetap). */
+  setFighter(f: { stats: FighterStats; style: CombatStyle; level: number; critMul?: number; loadout?: Loadout; vfx?: WeaponVfx | null; skillLevels?: Record<string, number>; kind?: WeaponKind | null } | null): void;
   hud(): CombatHud;
   input(action: CombatInput): void;
+  /** Minum potion: pulihkan sebagian HP/MP (fraksi dari maksimum). false = tidak berguna (penuh/pingsan/nonaktif). */
+  restore(kind: "hp" | "mp", fraction: number): boolean;
   /** Ambil (dan kosongkan) jumlah musuh yang dikalahkan sejak panggilan terakhir. */
   drainKills(): Record<string, number>;
   /** Posisi monster hidup (untuk peta dunia). */
   foeDots(): { x: number; z: number; boss: boolean }[];
   /** Kembalikan kill yang gagal dikirim. */
   restoreKills(k: Record<string, number>): void;
+  /**
+   * World Boss bersama (event): HP dari server untuk monster `id` di peta ini. null = bos kembali jadi bos pribadi.
+   * Damage ke bos itu dikumpulkan (drainBossDamage) & dikirim ke server; mati hanya bila HP server habis.
+   */
+  setSharedBoss(s: { id: string; event: number; hp: number; max: number } | null, authoritative?: boolean): void;
+  /** Ambil (dan kosongkan) damage ke World Boss bersama sejak panggilan terakhir. */
+  drainBossDamage(): number;
+  /** Kembalikan damage yang gagal dikirim (dicoba lagi berikutnya). */
+  restoreBossDamage(d: number): void;
 }
 
 interface Ctx {
@@ -117,12 +181,20 @@ interface Ctx {
   low: boolean;
   /** Zona aman (plaza) — monster tidak masuk. */
   safe: { x: number; z: number; r: number };
-  /** Jari-jari dunia yang bisa dijelajah (dari titik 0,0). */
+  /** Jari-jari dunia yang bisa dijelajah (dari `center`). */
   playR: number;
+  /** Pusat peta yang dimuat (default 0,0). */
+  center?: { x: number; z: number };
   /** Rintangan (pohon, bangunan) — monster tidak menembus. */
   obstacles: { x: number; z: number; r: number }[];
-  /** Sarang tetap (mis. di dalam benteng). */
-  fixedCamps: { id: string; x: number; z: number; n: number }[];
+  /** Sarang tetap (mis. di dalam benteng). `title` = nama khusus (mis. "Void World Boss"). */
+  fixedCamps: { id: string; x: number; z: number; n: number; title?: string }[];
+  /** Zona wilayah & rentang level monster di titik (x, z) — null = padang biasa. */
+  region?: (x: number, z: number) => { id: string; min: number; max: number; t?: number } | null;
+  /** Jumlah sarang acak di peta (default 64, kualitas rendah 36); 0 = zona aman tanpa monster. */
+  fieldCamps?: number;
+  /** Titik sarang lapangan yang sudah disiapkan dunia (lapangan terbuka di hutan) — dipakai berurutan sebelum titik acak. */
+  campSpots?: { x: number; z: number }[];
   /** Area tanpa sarang acak (landmark). */
   avoid: { x: number; z: number; r: number }[];
   /** Titik terlarang untuk monster (air dalam). */
@@ -170,7 +242,7 @@ export interface Arena {
   dispose(): void;
 }
 
-type PopKind = "dmg" | "crit" | "heal" | "info" | "hurt";
+type PopKind = "dmg" | "crit" | "heal" | "info" | "hurt" | "combo";
 
 /** Parameter AI per jenis musuh. */
 const AI: Record<string, { speed: number; range: number; windup: number; strike: number; recover: number; kind: "slam" | "lunge" | "smash" | "bolt" | "hex"; radius: number; length: number; width: number; mult: number }> = {
@@ -191,7 +263,17 @@ const AI: Record<string, { speed: number; range: number; windup: number; strike:
 const BIG = new Set(["golem", "treant", "skel_warrior"]);
 /** Musuh yang memantul saat bergerak. */
 const HOPPY = new Set(["slime", "mushroom"]);
+// Varian dunia memakai AI, ukuran & sifat model dasarnya.
+for (const [id, v] of Object.entries(VARIANTS)) {
+  AI[id] ??= AI[v.base];
+  if (BIG.has(v.base) || (v.scale ?? 1) >= 1.25 || v.model === "drake" || v.model === "demon_lord") BIG.add(id);
+  if (HOPPY.has(v.base)) HOPPY.add(id);
+  FOE_ELEMENT[id] ??= v.element;
+}
+/** Mini-boss / world boss / elite besar (penanda peta & level). */
+const isBossFoe = (id: string) => !!FOES[id]?.boss || BIG.has(id);
 
+const HIT_RED = new THREE.Color("#ff3344");
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 /** Acak tetap (seed) supaya sarang monster selalu di tempat yang sama. */
 const seeded = (seed: number) => () => {
@@ -216,6 +298,15 @@ export function createArena(ctx: Ctx): Arena {
   let down = false;
   let style: CombatStyle = "melee";
   const pPos = new THREE.Vector3();
+  /**
+   * Ketinggian pemain di atas tanah (m). Terbang/melayang lebih tinggi dari AIR_GAP → di luar jangkauan:
+   * monster tidak mengejar/menyerang, dan serangan pemain tidak mengenai monster di bawah (dan sebaliknya).
+   */
+  let pAlt = 0;
+  const AIR_GAP = 3.5;
+  let outOfReachAt = -10;
+  /** Selisih tinggi pemain ↔ badan monster terlalu jauh untuk saling kena. */
+  const tooHigh = (f: { pos: THREE.Vector3; height: number }) => Math.abs(pPos.y - (f.pos.y + f.height * 0.5)) > AIR_GAP + f.height * 0.5;
   let pFacing = 0;
   const moveDir = new THREE.Vector3(0, 0, 1);
   let hp = 100;
@@ -230,6 +321,8 @@ export function createArena(ctx: Ctx): Arena {
   let lifestealAt = 0;
   // Tema VFX senjata utama (null = efek bawaan).
   let theme: WeaponVfx | null = null;
+  /** Tipe senjata terpasang (visual serangan dasar saja). */
+  let wkind: WeaponKind | null = null;
   let skillThemeAt = 0;
   let defK = 50;
   let precision = 0.82;
@@ -243,6 +336,14 @@ export function createArena(ctx: Ctx): Arena {
   const slotReady: Record<"E" | "R" | "Q", number> = { E: 0, R: 0, Q: 0 };
   const passive = (key: string) => loadout.P === `${style}.${key}`;
   let castSeq = 0;
+  // Level skill (1–5) & info per cast: pengali damage, Awakened (Lv 5), tanda combo yang ditinggalkan.
+  let skillLevels: Record<string, number> = {};
+  const lvOf = (id: string) => Math.min(SKILL_MAX_LEVEL, Math.max(1, skillLevels[id] ?? 1));
+  const casts = new Map<number, { power: number; awake: boolean; kind: "active" | "ult"; mark?: MarkType; hit: Set<Foe>; pulled: boolean }>();
+  // Lethal Tempo (stack kecepatan serangan dari crit) & Overcharged Rounds (hitungan tembakan).
+  let tempoStacks = 0;
+  let tempoUntil = 0;
+  let overShots = 0;
   let siphonedCast = -1;
   let basicCount = 0;
   let overloadArmed = false;
@@ -252,6 +353,9 @@ export function createArena(ctx: Ctx): Arena {
   let hurtAt = -10;
   let target: Foe | null = null;
   const kills: Record<string, number> = {};
+  /** World Boss bersama yang sedang aktif + damage yang belum dikirim. */
+  let shared: { id: string; event: number; hp: number; max: number } | null = null;
+  let bossDmg = 0;
   let nextAttack = 0;
   let dashReady = 0;
   let combo = -1;
@@ -329,6 +433,7 @@ export function createArena(ctx: Ctx): Arena {
     heal: { fill: "#86efac", stroke: "#14532d", size: 92 },
     info: { fill: "#e0e7ff", stroke: "#312e81", size: 70 },
     hurt: { fill: "#fca5a5", stroke: "#7f1d1d", size: 96 },
+    combo: { fill: "#fde047", stroke: "#3b0764", size: 124 },
   };
   const pop = (at: THREE.Vector3, text: string, kind: PopKind) => {
     const st = POP_STYLE[kind];
@@ -340,7 +445,16 @@ export function createArena(ctx: Ctx): Arena {
       g.lineWidth = 18;
       g.strokeStyle = st.stroke;
       g.strokeText(text, 256, 96, 500);
-      g.fillStyle = st.fill;
+      if (kind === "combo") {
+        // Emas → ungu.
+        const gr = g.createLinearGradient(0, 40, 0, 150);
+        gr.addColorStop(0, "#fef08a");
+        gr.addColorStop(0.5, "#fbbf24");
+        gr.addColorStop(1, "#d8b4fe");
+        g.fillStyle = gr;
+        g.shadowColor = "#a855f7";
+        g.shadowBlur = 24;
+      } else g.fillStyle = st.fill;
       g.fillText(text, 256, 96, 500);
     });
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false, fog: false }));
@@ -348,7 +462,7 @@ export function createArena(ctx: Ctx): Arena {
     const base = at.clone();
     base.x += (Math.random() - 0.5) * 0.6;
     scene.add(s);
-    pops.push({ s, tex, life: 0, base, big: kind === "crit" });
+    pops.push({ s, tex, life: 0, base, big: kind === "crit" || kind === "combo" });
   };
   const vfx: Vfx[] = [];
 
@@ -460,6 +574,10 @@ export function createArena(ctx: Ctx): Arena {
     hitDone: boolean;
     bar: { sprite: THREE.Sprite; tex: THREE.CanvasTexture; shown: number };
     height: number;
+    /** Nama khusus (mis. "Void World Boss"): HP ×6, ATK ×1,6, level puncak zona. */
+    title?: string;
+    /** Disembunyikan karena terlalu jauh dari pemain. */
+    culled?: boolean;
   }
   const foes: Foe[] = [];
   let foeToken = 0;
@@ -481,12 +599,36 @@ export function createArena(ctx: Ctx): Arena {
     g.beginPath();
     g.roundRect(22, 64, 340, 30, 15);
     g.fill();
-    const k = Math.max(0, f.hp / f.max);
-    if (k > 0) {
-      g.fillStyle = f.state === "stun" ? "#fbbf24" : "#f43f5e";
-      g.beginPath();
-      g.roundRect(28, 69, 328 * k, 20, 10);
-      g.fill();
+    const bars = FOES[f.id]?.boss === "world" ? WORLD_BOSS_BARS : 1;
+    if (bars > 1) {
+      // World boss: HP berlapis (warna per lapisan) + sisa lapisan ×N.
+      const LAYERS = ["#e11d48", "#f97316", "#eab308", "#a855f7", "#3b82f6", "#10b981"];
+      const per = f.max / bars;
+      const layer = Math.max(1, Math.min(bars, Math.ceil(f.hp / Math.max(1, per))));
+      const k = f.hp <= 0 ? 0 : Math.max(0, Math.min(1, (f.hp - (layer - 1) * per) / per));
+      if (layer > 1) {
+        g.fillStyle = LAYERS[(bars - layer + 1) % LAYERS.length];
+        g.beginPath();
+        g.roundRect(28, 69, 286, 20, 10);
+        g.fill();
+      }
+      if (k > 0) {
+        g.fillStyle = f.state === "stun" ? "#fbbf24" : LAYERS[(bars - layer) % LAYERS.length];
+        g.beginPath();
+        g.roundRect(28, 69, 286 * k, 20, 10);
+        g.fill();
+      }
+      g.font = "800 26px system-ui, -apple-system, sans-serif";
+      g.fillStyle = "#fde68a";
+      g.fillText(`×${layer}`, 340, 80);
+    } else {
+      const k = Math.max(0, f.hp / f.max);
+      if (k > 0) {
+        g.fillStyle = f.state === "stun" ? "#fbbf24" : "#f43f5e";
+        g.beginPath();
+        g.roundRect(28, 69, 328 * k, 20, 10);
+        g.fill();
+      }
     }
     f.bar.tex.needsUpdate = true;
   };
@@ -569,36 +711,53 @@ export function createArena(ctx: Ctx): Arena {
   const DRAW_FULL = 0.9;
   const drawCharge = () => (drawStart < 0 ? -1 : THREE.MathUtils.clamp((clock - drawStart - DRAW_TAP) / (DRAW_FULL - DRAW_TAP), 0, 1));
 
-  /** Sarang monster: makin jauh dari plaza makin kuat. Posisi tetap (seed). */
+  /** Sarang monster per zona (Woods · Ruins · Crater · padang). Posisi tetap (seed). */
   const camps = (() => {
     const r = seeded(9173);
-    const list: { id: string; x: number; z: number; n: number }[] = ctx.fixedCamps.map((c) => ({ ...c, n: low ? Math.max(1, c.n - 1) : c.n }));
-    const want = list.length + (low ? 18 : 30);
+    const list: { id: string; x: number; z: number; n: number; title?: string }[] = ctx.fixedCamps.map((c) => ({ ...c, n: low ? Math.max(1, c.n - 1) : c.n }));
+    const want = list.length + (ctx.fieldCamps ?? (low ? 36 : 64));
     let tries = 0;
+    const spots = ctx.campSpots ?? [];
     while (list.length < want && tries++ < 1500) {
       const a = r() * Math.PI * 2;
       const d = Math.sqrt(r()) * (ctx.playR - 8);
-      const x = Math.cos(a) * d;
-      const z = Math.sin(a) * d;
+      const spot = spots[tries - 1];
+      if (spots.length && !spot) break;
+      const x = spot ? spot.x : (ctx.center?.x ?? 0) + Math.cos(a) * d;
+      const z = spot ? spot.z : (ctx.center?.z ?? 0) + Math.sin(a) * d;
       const ds = Math.hypot(x - ctx.safe.x, z - ctx.safe.z);
       if (ds < ctx.safe.r + 9 || ctx.blocked(x, z)) continue;
       if (list.some((c) => Math.hypot(c.x - x, c.z - z) < 12)) continue;
       if (ctx.avoid.some((a) => Math.hypot(a.x - x, a.z - z) < a.r)) continue;
       const roll = r();
       const pick = (ids: string[]) => ids[Math.min(ids.length - 1, Math.floor(roll * ids.length))];
-      const id =
-        ds < 45
-          ? pick(["mushroom", "slime", "slime", "bat", "skel_minion"])
-          : ds < 72
-            ? pick(["slime", "bat", "wolf", "boar", "wisp", "mushroom", "skel_minion", "skel_rogue", "skel_mage"])
-            : pick(["wolf", "wisp", "boar", "golem", "treant", "skel_warrior", "skel_rogue", "skel_mage", "skel_minion"]);
-      const n = { mushroom: 5, slime: 4, bat: 3, wisp: 2, wolf: 3, boar: 2, golem: ds > 85 ? 2 : 1, treant: 1, skel_minion: 4, skel_rogue: 2, skel_mage: 2, skel_warrior: 1 }[id] ?? 2;
+      // Jenis monster menurut dunia & jarak dari pintu masuk (t 0..1): makin jauh, makin kuat jenisnya.
+      const reg = ctx.region?.(x, z) ?? null;
+      const zone = reg?.id ?? null;
+      const tier = Math.min(2, Math.max(0, Math.floor((reg?.t ?? 0.5) * 3 + (r() - 0.5) * 0.9)));
+      const ROSTER: Record<string, string[][]> = {
+        // Padang Sanctuary Plaza: monster pemula untuk pemain baru.
+        plaza: [["mushroom", "slime", "slime", "forest_slime"], ["forest_slime", "dire_wolf", "slime", "bat"], ["dire_wolf", "goblin_scout", "goblin_scout", "forest_slime"]],
+        woods: [["forest_slime", "forest_slime", "dire_wolf"], ["dire_wolf", "dire_wolf", "forest_slime", "goblin_scout"], ["goblin_scout", "goblin_scout", "dire_wolf"]],
+        ruins: [["cursed_skeleton", "cursed_skeleton", "stone_golem"], ["stone_golem", "cursed_skeleton", "fallen_paladin"], ["fallen_paladin", "stone_golem", "cursed_skeleton"]],
+        frost: [["frost_wolf", "frost_wolf", "ice_golem"], ["frost_wolf", "ice_golem"], ["ice_golem", "ice_golem", "frost_wolf"]],
+        ignis: [["fire_salamander", "fire_salamander", "magma_brute"], ["fire_salamander", "magma_brute"], ["magma_brute", "magma_brute", "fire_salamander"]],
+        crater: [["shadow_fiend", "shadow_fiend", "demon_knight"], ["shadow_fiend", "demon_knight"], ["demon_knight", "demon_knight", "shadow_fiend"]],
+      };
+      const roster = zone ? ROSTER[zone] : undefined;
+      const id = roster
+        ? pick(roster[tier])
+        : ds < 60
+          ? pick(["mushroom", "slime", "slime", "bat"])
+          : pick(["slime", "bat", "wolf", "boar", "mushroom", "skel_minion"]);
+      const N: Record<string, number> = { mushroom: 5, slime: 4, bat: 3, wisp: 2, wolf: 3, boar: 2, golem: ds > 85 ? 2 : 1, treant: 1, skel_minion: 4, skel_rogue: 2, skel_mage: 2, skel_warrior: 1 };
+      const n = FOES[id]?.boss ? 1 : (N[baseFoe(id)] ?? 2);
       list.push({ id, x, z, n: low ? Math.max(1, n - 1) : n + (n >= 3 ? Math.floor(r() * 2) : 0) });
     }
     return list;
   })();
 
-  const makeFoe = (id: string, home: THREE.Vector3, token: number) => {
+  const makeFoe = (id: string, home: THREE.Vector3, token: number, title?: string) => {
     const spec = FOES[id] ?? FOES.slime;
     const tex = ctx.canvasTexture(384, 112, () => undefined);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false, fog: false }));
@@ -634,6 +793,7 @@ export function createArena(ctx: Ctx): Arena {
       hitDone: false,
       bar: { sprite, tex, shown: 0 },
       height: 1.2,
+      title,
     };
     drawBar(f);
     levelFoe(f);
@@ -646,6 +806,7 @@ export function createArena(ctx: Ctx): Arena {
       }
       f.model = model;
       f.height = model.height;
+      if (f.culled) model.root.visible = false;
       scene.add(model.root);
     });
   };
@@ -658,7 +819,7 @@ export function createArena(ctx: Ctx): Arena {
         const d = c.n > 1 ? rand(1.5, 3.8) : 0;
         const x = c.x + Math.cos(a) * d;
         const z = c.z + Math.sin(a) * d;
-        makeFoe(c.id, new THREE.Vector3(x, groundAt(x, z), z), token);
+        makeFoe(c.id, new THREE.Vector3(x, groundAt(x, z), z), token, c.title);
       }
     }
   };
@@ -666,19 +827,42 @@ export function createArena(ctx: Ctx): Arena {
   /** Level monster: sekitar level pemain (bos +2), HP & ATK mengikuti kurva eksponensial. */
   const levelFoe = (f: Foe) => {
     const spec = FOES[f.id] ?? FOES.slime;
-    const boss = f.id === "golem" || f.id === "treant" || f.id === "skel_warrior";
-    const lv = clampLevel(playerLevel + (boss ? 2 : Math.floor(rand(-1, 2))));
+    const boss = isBossFoe(f.id);
+    // Di zona wilayah, level dikunci ke rentang dunia (Plaza 1–4, Woods 5–15 … Abyssal Demon Realm 56–60).
+    // Peta punya rentang level tetap: level dari jarak sarang ke pintu masuk peta (t 0..1), tidak ikut level
+    // pemain — pemain level rendah bisa leveling sendiri di peta yang sesuai.
+    const zone = ctx.region?.(f.home.x, f.home.z) ?? null;
+    let lv = clampLevel(playerLevel + (boss ? 2 : Math.floor(rand(-1, 2))));
+    if (zone) {
+      const base = zone.min + (zone.max - zone.min) * (zone.t ?? 0.5);
+      lv = Math.round(base + rand(-1, 1)) + (boss ? 2 : 0);
+      lv = clampLevel(Math.min(zone.max + (boss ? 2 : 0), Math.max(zone.min, lv)));
+    }
+    // Monster dunia: level tetap per jenis (±1, tetap di rentang dunia); bos tepat di levelnya.
+    if (spec.lv) {
+      lv = spec.boss ? spec.lv : spec.lv + Math.round(rand(-1, 1));
+      lv = clampLevel(zone ? Math.min(zone.max, Math.max(zone.min, lv)) : lv);
+    } else if (f.title) lv = clampLevel(zone ? zone.max : lv);
     const sc = foeScale(lv);
     f.lv = lv;
-    f.max = Math.round(spec.hp * sc.hp);
-    f.atk = Math.round(spec.atk * sc.atk);
-    f.name = `Lv.${lv} ${spec.name}`;
+    const hpMul = spec.boss === "world" ? 24 : spec.boss === "mini" ? 8 : f.title ? 6 : 1;
+    const atkMul = spec.boss === "world" ? 1.9 : spec.boss === "mini" ? 1.6 : f.title ? 1.6 : 1;
+    f.max = Math.round(spec.hp * sc.hp * hpMul);
+    f.atk = Math.round(spec.atk * sc.atk * atkMul);
+    f.name = `Lv.${lv} ${f.title ?? spec.name}`;
   };
 
   /** Bangkit lagi di sarangnya. */
   const revive = (f: Foe) => {
     levelFoe(f);
-    f.hp = f.max;
+    if (shared && f.id === shared.id) {
+      f.max = shared.max;
+      if (shared.hp <= 0) {
+        f.respawnAt = Infinity;
+        return;
+      }
+    }
+    f.hp = shared && f.id === shared.id ? Math.max(1, shared.hp) : f.max;
     f.pos.copy(f.home);
     f.wander.copy(f.home);
     f.kv.set(0, 0);
@@ -725,6 +909,7 @@ export function createArena(ctx: Ctx): Arena {
     playAnim("knock", 0.8);
     after(0.8, () => loopAnim("no"));
     pop(pPos.clone().add(new THREE.Vector3(0, ctx.playerTop() + 0.4, 0)), "PINGSAN", "hurt");
+    playSfx("death");
     after(3, () => {
       if (!active) return;
       ctx.respawn();
@@ -740,6 +925,14 @@ export function createArena(ctx: Ctx): Arena {
 
   const damageFoe = (f: Foe, base: number, o: { from?: THREE.Vector3; knock?: number; stun?: number; crit?: number; forceCrit?: boolean; cast?: number; dot?: boolean; label?: string } = {}) => {
     if (f.state === "dead" || f.state === "spawn" || !active) return false;
+    // Beda ketinggian terlalu jauh (terbang di atas monster): tidak kena.
+    if (tooHigh(f)) {
+      if (!o.dot && clock - outOfReachAt > 1) {
+        outOfReachAt = clock;
+        pop(f.pos.clone().add(new THREE.Vector3(0, f.height + 0.4, 0)), "Di luar jangkauan", "info");
+      }
+      return false;
+    }
     engage();
     target = f;
     if (f.state === "idle" || f.state === "return") {
@@ -747,13 +940,32 @@ export function createArena(ctx: Ctx): Arena {
       f.t = 0;
     }
     const crit = !!o.forceCrit || Math.random() < (o.crit ?? critRate);
+    // Serangan dasar yang kena mengisi mana (1,5% MP maks, crit 2,5%) — skill tidak.
+    if (o.cast === undefined && !o.dot) mana = Math.min(maxMana, mana + maxMana * (crit ? 0.025 : 0.015));
+    if (!o.dot) playSfx(crit ? "crit" : style === "ranged" ? "arrowHit" : "hit");
+    // Level skill: +15% damage per level (Awakened ultimate +20% lagi).
+    const info = o.cast !== undefined ? casts.get(o.cast) : undefined;
+    // Combo: Ultimate mengenai musuh bertanda → COMBO SHATTER (+180% ATK), tanda habis.
+    const shatter = !!info && !o.dot && info.kind === "ult" && marks.has(f);
+    if (shatter) clearMark(f);
+    else if (info?.mark && !o.dot) markFoe(f, info.mark);
+    // Lethal Tempo: tiap crit +10% kecepatan serangan (maks 5 stack, 4 dtk).
+    if (crit && !o.dot && passive("lethal_tempo")) {
+      tempoStacks = Math.min(5, tempoStacks + 1);
+      tempoUntil = clock + 4;
+    }
     // Eagle Eye: +25% damage penuh di jarak ≥ 15 m (mulai 3 m).
     const far = passive("eagle_eye") ? 1 + 0.25 * Math.min(1, Math.max(0, (Math.hypot(f.pos.x - pPos.x, f.pos.z - pPos.z) - 3) / 12)) : 1;
     // Precision = damage minimum (bagian dari maksimum): makin tinggi, damage makin konsisten.
     // Pasif gear SSR: +Skill Damage untuk serangan dari skill.
     const skill = o.cast !== undefined ? 1 + skillDmg : 1;
-    const dmg = Math.max(1, Math.round(base * far * skill * 1.12 * rand(precision, 1) * (crit ? critMul : 1)));
-    f.hp = Math.max(0, f.hp - dmg);
+    const dmg = Math.max(1, Math.round(base * (info?.power ?? 1) * far * skill * 1.12 * rand(precision, 1) * (crit ? critMul : 1))) + (shatter ? Math.round(atk * 1.8 * skill) : 0);
+    const isShared = !!shared && f.id === shared.id;
+    if (isShared) {
+      // Bos bersama: damage dicatat untuk server; HP lokal hanya perkiraan (tidak mati sebelum server bilang habis).
+      bossDmg += dmg;
+      f.hp = Math.max(1, f.hp - dmg);
+    } else f.hp = Math.max(0, f.hp - dmg);
     // Pasif gear SSR: Lifesteal (sebagian damage jadi HP).
     if (lifesteal > 0 && hp < maxHp) {
       hp = Math.min(maxHp, hp + dmg * lifesteal);
@@ -783,6 +995,25 @@ export function createArena(ctx: Ctx): Arena {
     f.bar.shown = 3;
     f.model?.play?.("hit");
     pop(f.pos.clone().add(new THREE.Vector3(0, f.height + 0.25, 0)), crit ? `CRIT ${dmg.toLocaleString("en-US")}!` : dmg.toLocaleString("en-US"), crit ? "crit" : "dmg");
+    if (shatter) {
+      pop(f.pos.clone().add(new THREE.Vector3(0, f.height + 1.1, 0)), "COMBO SHATTER!", "combo");
+      vfx.push(createShardBurst(scene, foeChest(f), { low, groundY: f.pos.y }));
+      flash(foeChest(f), "#fbbf24", 2.6, 70);
+      shake = Math.max(shake, 0.7);
+      darken = Math.max(darken, 0.3);
+    }
+    // Awakened (Lv 5): skill aktif membakar 3 dtk; ultimate menyedot musuh (pusaran) di titik kena pertama.
+    if (info?.awake && !o.dot && !info.hit.has(f)) {
+      info.hit.add(f);
+      if (info.kind === "active") bleed(f, atk * 0.3, 3, "#f97316", o.cast!);
+      else if (!info.pulled) {
+        info.pulled = true;
+        const at = f.pos.clone();
+        at.y = groundAt(at.x, at.z);
+        vfx.push(createVortex(scene, at, { radius: 4.5, dur: 1, low }));
+        pulls.push({ at, r: 5, until: clock + 1 });
+      }
+    }
     if (o.knock) {
       const from = o.from ?? pPos;
       const d = new THREE.Vector2(f.pos.x - from.x, f.pos.z - from.z);
@@ -799,29 +1030,45 @@ export function createArena(ctx: Ctx): Arena {
       pop(f.pos.clone().add(new THREE.Vector3(0, f.height + 0.6, 0)), o.label ?? "STUN", "info");
     }
     drawBar(f);
-    if (f.hp <= 0) {
+    if (f.hp <= 0) killFoe(f, true);
+    return crit;
+  };
+
+  /** Monster mati: animasi, efek, jadwal bangkit; `count` = dihitung untuk hadiah lapangan (bos bersama tidak). */
+  const killFoe = (f: Foe, count: boolean) => {
+    {
       f.state = "dead";
       f.dying = 0.0001;
       f.tele?.dispose();
       f.tele = null;
       f.model?.play?.("death");
+      playSfx("kill");
       burst(foeChest(f), ENEMY_COLOR[f.id] ?? "#a855f7", 30, 4, 0.18);
       f.bar.sprite.visible = false;
-      f.respawnAt = clock + rand(22, 32);
-      kills[f.id] = (kills[f.id] ?? 0) + 1;
-      const sp = FOES[f.id] ?? FOES.slime;
-      after(0.35, () => pop(f.pos.clone().add(new THREE.Vector3(0, f.height + 0.7, 0)), `+${sp.exp} EXP`, "heal"));
+      const bossKind = FOES[f.id]?.boss;
+      f.respawnAt = clock + (bossKind === "world" ? rand(170, 200) : bossKind === "mini" ? rand(80, 100) : rand(22, 32));
+      if (count) {
+        kills[f.id] = (kills[f.id] ?? 0) + 1;
+        const sp = FOES[f.id] ?? FOES.slime;
+        after(0.35, () => pop(f.pos.clone().add(new THREE.Vector3(0, f.height + 0.7, 0)), `+${sp.exp} EXP`, "heal"));
+      } else {
+        // Bos bersama: bangkit lagi hanya setelah event berganti (lihat setSharedBoss).
+        f.respawnAt = Infinity;
+        after(0.35, () => pop(f.pos.clone().add(new THREE.Vector3(0, f.height + 0.9, 0)), "WORLD BOSS TUMBANG!", "combo"));
+      }
       if (target === f) target = null;
     }
-    return crit;
   };
 
   /** Kerusakan area (lingkaran) ke semua musuh. */
-  const damageArea = (at: THREE.Vector3, r: number, base: number, o: { knock?: number; stun?: number; cast?: number; dot?: boolean } = {}) => {
+  const damageArea = (at: THREE.Vector3, r: number, base: number, o: { knock?: number; stun?: number; cast?: number; dot?: boolean; label?: string } = {}) => {
     let n = 0;
+    // Awakened skill aktif: area +35%.
+    const info = o.cast !== undefined ? casts.get(o.cast) : undefined;
+    const rr = info?.awake && info.kind === "active" && !o.dot ? r * 1.35 : r;
     for (const f of alive()) {
       const extra = BIG.has(f.id) ? 0.5 : 0.2;
-      if (Math.hypot(f.pos.x - at.x, f.pos.z - at.z) <= r + extra) {
+      if (Math.hypot(f.pos.x - at.x, f.pos.z - at.z) <= rr + extra) {
         damageFoe(f, base, { from: at, ...o });
         n++;
       }
@@ -831,6 +1078,8 @@ export function createArena(ctx: Ctx): Arena {
 
   const hurtPlayer = (amount: number, from: THREE.Vector3) => {
     if (!canAct()) return;
+    // Sedang terbang tinggi: serangan monster (termasuk proyektil & area) tidak sampai.
+    if (pAlt > AIR_GAP) return;
     engage();
     const top = pPos.clone().add(new THREE.Vector3(0, ctx.playerTop() + 0.1, 0));
     if (clock < invulnUntil) {
@@ -842,6 +1091,7 @@ export function createArena(ctx: Ctx): Arena {
     const dmg = Math.max(1, Math.round(amount * rand(0.9, 1.15) * (defK / (defK + def)) * (passive("stone_skin") ? 0.8 : 1)));
     hp = Math.max(0, hp - dmg);
     hurtAt = clock;
+    playSfx("hurt");
     pop(top, `−${dmg.toLocaleString("en-US")}`, "hurt");
     flash(chest(), "#f87171", 1.2, 20);
     burst(chest(), "#fca5a5", 10, 3);
@@ -869,6 +1119,8 @@ export function createArena(ctx: Ctx): Arena {
     kind: "arrow" | "orb" | "rain";
     /** Serangan dasar bertema senjata (efek kena & jejak khusus). */
     themed: boolean;
+    /** Overcharged Rounds: meledak (AoE) saat kena. */
+    boom?: boolean;
   }
   const projs: Proj[] = [];
   const arrowGeo = new THREE.BoxGeometry(0.05, 0.05, 0.9);
@@ -891,7 +1143,7 @@ export function createArena(ctx: Ctx): Arena {
     g.add(outer, inner);
     return { obj: g, mats: [outer.material, inner.material] as THREE.Material[] };
   };
-  const fire = (kind: Proj["kind"], from: THREE.Vector3, dir: THREE.Vector3, o: { speed: number; dmg: number; homing?: Foe | null; color: string; size?: number; life?: number; radius?: number; themed?: boolean }) => {
+  const fire = (kind: Proj["kind"], from: THREE.Vector3, dir: THREE.Vector3, o: { speed: number; dmg: number; homing?: Foe | null; color: string; size?: number; life?: number; radius?: number; themed?: boolean; boom?: boolean }) => {
     const made = kind === "orb" ? makeOrb(o.color, o.size ?? 0.55) : makeArrow(o.color);
     made.obj.position.copy(from);
     scene.add(made.obj);
@@ -910,6 +1162,7 @@ export function createArena(ctx: Ctx): Arena {
       color: o.color,
       kind,
       themed: !!o.themed && !!theme,
+      boom: o.boom,
     });
   };
   /** Proyektil musuh (bola api Roh Api). */
@@ -945,6 +1198,47 @@ export function createArena(ctx: Ctx): Arena {
   const waves: { from: THREE.Vector3; dir: THREE.Vector3; speed: number; length: number; width: number; t: number; dmg: number; hit: Set<Foe>; cast: number }[] = [];
   const pulls: { at: THREE.Vector3; r: number; until: number; small?: boolean }[] = [];
   const foeHead = (f: Foe) => f.pos.clone().add(new THREE.Vector3(0, f.height + 0.2, 0));
+  // Efek berkala yang menjalankan fungsi (drone, Monarch Domain) & zona perlambatan waktu (Time Dilation).
+  const tickers: { until: number; next: number; every: number; fn: () => void }[] = [];
+  const slowZones: { at: THREE.Vector3; r: number; until: number }[] = [];
+
+  // ---------------------------------------------------------------- Tanda combo [BLEED] / [VOID MARK] / [SHOCK] (5 dtk)
+  const MARK_COLOR: Record<MarkType, string> = { bleed: "#f87171", void: "#c084fc", shock: "#67e8f9" };
+  const marks = new Map<Foe, { type: MarkType; until: number; s: THREE.Sprite; tex: THREE.Texture }>();
+  const clearMark = (f: Foe) => {
+    const m = marks.get(f);
+    if (!m) return;
+    scene.remove(m.s);
+    m.s.material.dispose();
+    m.tex.dispose();
+    marks.delete(f);
+  };
+  const markFoe = (f: Foe, type: MarkType) => {
+    const old = marks.get(f);
+    if (old && old.type === type) {
+      old.until = clock + 5;
+      return;
+    }
+    clearMark(f);
+    const tex = ctx.canvasTexture(512, 128, (g) => {
+      g.font = "900 64px system-ui, -apple-system, sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.lineJoin = "round";
+      g.lineWidth = 14;
+      g.strokeStyle = "#0b0612";
+      g.strokeText(`[${MARK_LABEL[type]}]`, 256, 64, 500);
+      g.fillStyle = MARK_COLOR[type];
+      g.shadowColor = MARK_COLOR[type];
+      g.shadowBlur = 18;
+      g.fillText(`[${MARK_LABEL[type]}]`, 256, 64, 500);
+    });
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true, sizeAttenuation: false, fog: false }));
+    s.renderOrder = 12;
+    s.scale.set(0.1, 0.025, 1);
+    scene.add(s);
+    marks.set(f, { type, until: clock + 5, s, tex });
+  };
 
   // ---------------------------------------------------------------- Tema VFX senjata
   const jitter = (at: THREE.Vector3, r: number) => at.clone().add(new THREE.Vector3((Math.random() - 0.5) * r, (Math.random() - 0.5) * r, (Math.random() - 0.5) * r));
@@ -1012,10 +1306,122 @@ export function createArena(ctx: Ctx): Arena {
     }
   };
 
+  // ---------------------------------------------------------------- Crimson Sovereign Dual Daggers (MYTHIC)
+  // Pasif Sovereign's Bloodlust: +25% kecepatan serang, +20% crit damage (lihat setFighter), hit ke-4 = Crimson Rift.
+  const CRIMSON = "#f43f5e";
+  const GOLD = "#fbbf24";
+  /** Percikan petir merah-emas kecil di titik kena. */
+  const sparks = (at: THREE.Vector3) => {
+    for (let i = 0; i < 2; i++) {
+      const a = new THREE.Vector3((Math.random() - 0.5) * 0.9, (Math.random() - 0.2) * 0.8, (Math.random() - 0.5) * 0.9);
+      vfx.push(createLightning(scene, at.clone().add(a), at.clone().sub(a.multiplyScalar(0.6)), { color: i ? GOLD : CRIMSON, dur: 0.16, jitter: 0.12, segments: 5 }));
+    }
+    flash(at, i0(), 1.1, 16);
+  };
+  const i0 = () => (Math.random() < 0.5 ? CRIMSON : GOLD);
+  /** Tebasan kerucut/360° dengan pengali damage; kembali jumlah musuh yang kena. */
+  const daggerHit = (mult: number, reach: number, arc: number, knock: number) => {
+    let hit = 0;
+    for (const f of alive()) {
+      const d = Math.hypot(f.pos.x - pPos.x, f.pos.z - pPos.z);
+      const r = reach + (BIG.has(f.id) ? 0.5 : 0);
+      if (d < r && (d < 0.8 || arc >= Math.PI || angleDiff(angleTo(pPos, f.pos), pFacing) < arc)) {
+        damageFoe(f, atk * mult, { knock });
+        sparks(foeChest(f));
+        hit++;
+      }
+    }
+    if (hit) shake = Math.max(shake, 0.18 + 0.06 * hit);
+    return hit;
+  };
+  const daggerCombo = (target: Foe | null, haste: number) => {
+    const h = haste / 1.25; // +25% Attack Speed
+    const step = combo; // 0..3
+    const at = () => pPos.clone().add(new THREE.Vector3(Math.sin(pFacing) * 0.3, 1.0, Math.cos(pFacing) * 0.3));
+    const fwd = forward();
+    const lock = [0.24, 0.24, 0.36, 0.5][step] * h;
+    nextAttack = clock + lock;
+    playSfx("dagger", step / 3);
+    if (step >= 2) after(0.09, () => playSfx("dagger", 1));
+    slow(0.35, lock * 0.8);
+    // Gerak tubuh: hit 1 & 4 melesat maju, hit 2 putar pinggang, hit 3 putaran penuh.
+    playAnim(step === 0 ? "slash" : step === 1 ? "slash" : step === 2 ? "combo" : "attack", [0.32, 0.32, 0.5, 0.62][step]);
+    if (target) {
+      const d = Math.hypot(target.pos.x - pPos.x, target.pos.z - pPos.z);
+      if (d > 1.5) push(fwd, Math.min(d - 1.2, step === 3 ? 2.6 : 1.6), step === 3 ? 0.18 : 0.12);
+    } else push(fwd, step === 3 ? 1.4 : 0.5, 0.12);
+    /** Pita jejak ganda merah-emas (inti rubi, kilau emas di tepi luar). */
+    const ribbon = (tilt: number, flip: boolean, radius: number, big = false) => {
+      vfx.push(createSlashArc(scene, at(), pFacing, { color: GOLD, core: "#fff1c2", radius: radius * 1.06, flip, big, tilt }));
+      vfx.push(createSlashArc(scene, at(), pFacing, { color: CRIMSON, core: "#fecdd3", radius, flip, big, tilt }));
+    };
+    if (step === 0) {
+      // Hit 1: tebasan diagonal kanan, atas → bawah.
+      after(0.08 * h, () => {
+        if (!canAct()) return;
+        ribbon(0.7, false, 1.9);
+        daggerHit(1.0, 2.6, THREE.MathUtils.degToRad(60), 0.35);
+      });
+    } else if (step === 1) {
+      // Hit 2: tebasan silang mendatar belati kiri (reverse-grip), arah berlawanan.
+      after(0.08 * h, () => {
+        if (!canAct()) return;
+        ribbon(-0.1, true, 2.0);
+        daggerHit(1.1, 2.7, THREE.MathUtils.degToRad(70), 0.4);
+      });
+    } else if (step === 2) {
+      // Hit 3: putaran 360° dua bilah — pusaran tebasan ganda + gelombang bulan sabit + bayangan semu.
+      vfx.push(createGhostTrail(scene, () => pPos.clone().add(new THREE.Vector3(0, 0.9, 0)), { color: CRIMSON, dur: 0.45, low }));
+      for (let i = 0; i < 4; i++) {
+        after((0.04 + i * 0.05) * h, () => {
+          if (!canAct()) return;
+          const a = pFacing + (i * Math.PI) / 2;
+          vfx.push(createSlashArc(scene, at(), a, { color: i % 2 ? GOLD : CRIMSON, core: "#fff1c2", radius: 2.3, flip: i % 2 === 1, tilt: 0.15 }));
+        });
+      }
+      after(0.14 * h, () => {
+        if (!canAct()) return;
+        vfx.push(createRingPulse(scene, pPos.clone().setY(groundAt(pPos.x, pPos.z) + 0.06), { radius: 2.6, color: CRIMSON, dur: 0.4, width: 0.16 }));
+        vfx.push(createGroundWave(scene, pPos.clone(), pFacing, { length: 6, speed: 18, width: 1.4, color: CRIMSON, groundAt, low }));
+        daggerHit(1.4, 2.9, Math.PI, 0.6);
+      });
+    } else {
+      // Hit 4 (finisher): lompatan X-Execution — dua belati menyilang membentuk X raksasa + Crimson Rift.
+      vfx.push(createGhostTrail(scene, () => pPos.clone().add(new THREE.Vector3(0, 0.9, 0)), { color: CRIMSON, dur: 0.6, low }));
+      after(0.2 * h, () => {
+        if (!canAct()) return;
+        ribbon(0.95, false, 2.4, true);
+        ribbon(-0.95, true, 2.4, true);
+        const center = (target ? target.pos.clone() : pPos.clone().add(new THREE.Vector3(Math.sin(pFacing) * 1.8, 0, Math.cos(pFacing) * 1.8))).setY(0);
+        center.y = groundAt(center.x, center.z) + 0.05;
+        // Gelombang tebasan X yang melesat ke depan.
+        vfx.push(createGroundWave(scene, pPos.clone(), pFacing - 0.18, { length: 8, speed: 22, width: 1.2, color: CRIMSON, groundAt, low }));
+        vfx.push(createGroundWave(scene, pPos.clone(), pFacing + 0.18, { length: 8, speed: 22, width: 1.2, color: GOLD, groundAt, low }));
+        const hit = daggerHit(1.9, 3.0, THREE.MathUtils.degToRad(75), 1.2);
+        // Sovereign's Bloodlust: tiap hit ke-4 → ledakan Crimson Rift (AoE di titik sasaran).
+        vfx.push(createRuneCircle(scene, center.clone(), { radius: 1.6, color: CRIMSON, dur: 0.9, spin: 3, low }));
+        vfx.push(createShockwave(scene, center.clone(), { radius: 3.2, color: CRIMSON, low }));
+        after(0.12, () => {
+          vfx.push(createExplosionBall(scene, center.clone().setY(center.y + 0.6), { radius: 2.4, inner: GOLD, outer: CRIMSON, low }));
+          for (const f of alive()) {
+            if (Math.hypot(f.pos.x - center.x, f.pos.z - center.z) < 2.8) {
+              damageFoe(f, atk * 1.2, { knock: 0.8, label: "CRIMSON RIFT" });
+              sparks(foeChest(f));
+            }
+          }
+          shake = Math.max(shake, 0.6);
+        });
+        if (hit) shake = Math.max(shake, 0.45);
+      });
+    }
+  };
+
   // ---------------------------------------------------------------- Aksi pemain
   const attack = () => {
     if (!canAct() || clock < nextAttack) return;
-    combo = clock - lastAttack < 0.9 ? (combo + 1) % 3 : 0;
+    // Dual Dagger: kombo 4 tahap; senjata lain 3 tahap.
+    const comboLen = style === "melee" && wkind === "double_dagger" ? 4 : 3;
+    combo = clock - lastAttack < 0.9 ? (combo + 1) % comboLen : 0;
     lastAttack = clock;
     const third = combo === 2;
     const target = pickTarget(style === "melee" ? 6 : 30, style === "melee");
@@ -1024,23 +1430,36 @@ export function createArena(ctx: Ctx): Arena {
       face(pFacing, 0.45);
     } else faceAim(0.45);
     // Quickstep: +30% kecepatan serangan 3 detik setelah dodge.
-    const haste = clock < quickUntil ? 1 / 1.3 : 1;
-    if (style === "melee") {
+    const haste = (clock < quickUntil ? 1 / 1.3 : 1) / (clock < tempoUntil ? 1 + 0.1 * tempoStacks : 1);
+    if (style === "melee" && wkind === "double_dagger") {
+      daggerCombo(target, haste);
+    } else if (style === "melee") {
       const lock = (third ? 0.58 : 0.34) * haste;
       nextAttack = clock + lock;
       slow(0.25, lock * 0.8);
-      playAnim(third ? "attack" : "slash", third ? 0.7 : 0.42);
+      // Palu/kapak: setiap ayunan = hantaman berat dari atas kepala (timing & damage tetap sama).
+      const heavy = wkind === "hammer" || wkind === "axe";
+      playAnim(third || heavy ? "attack" : "slash", third ? 0.7 : 0.42);
       const fwd = forward();
       if (target) {
         const d = Math.hypot(target.pos.x - pPos.x, target.pos.z - pPos.z);
         if (d > 1.7) push(fwd, Math.min(d - 1.5, 1.8), 0.14);
       } else push(fwd, 0.5, 0.12);
+      playSfx(heavy ? "heavy" : "sword", third ? 1 : 0);
       after(third ? 0.24 : 0.13, () => {
         if (!canAct()) return;
         const at = pPos.clone().add(new THREE.Vector3(0, 0.95, 0)).add(new THREE.Vector3(Math.sin(pFacing) * 0.2, 0, Math.cos(pFacing) * 0.2));
         const t = theme;
         vfx.push(createSlashArc(scene, at, pFacing, { flip: combo === 1, big: third, radius: (third ? 2.5 : 2) * (t && t.tier >= 2 ? 1.12 : 1), color: t ? t.colorPrimary : third ? "#f59e0b" : "#fbbf24", core: t && t.tier === 0 ? "#f8fafc" : undefined }));
         if (third) after(0.06, () => vfx.push(createSlashArc(scene, at.clone().setY(at.y + 0.1), pFacing, { flip: true, big: true, radius: 2.1, color: t ? t.colorSecondary : "#fde68a", tilt: -0.5 })));
+        if (heavy) {
+          // Gelombang kejut & cincin retakan di tanah depan karakter.
+          const ground = pPos.clone().add(new THREE.Vector3(Math.sin(pFacing) * 1.3, 0, Math.cos(pFacing) * 1.3));
+          ground.y = groundAt(ground.x, ground.z) + 0.05;
+          vfx.push(createShockwave(scene, ground, { radius: third ? 2.6 : 1.8, color: t ? t.colorPrimary : "#fbbf24", low }));
+          vfx.push(createRingPulse(scene, ground, { radius: third ? 2.2 : 1.5, color: t ? t.colorSecondary : "#fde68a", dur: 0.45, width: 0.12 }));
+          shake = Math.max(shake, third ? 0.55 : 0.3);
+        }
         // SR: gelombang api; SSR: bulan sabit kosmik meninggalkan partikel galaksi.
         if (t?.tier === 2 && third) vfx.push(createGroundWave(scene, pPos.clone(), pFacing, { length: 4.5, speed: 16, width: 1.4, color: t.colorPrimary, groundAt, low }));
         if (t?.tier === 3) galaxy(at.clone().add(new THREE.Vector3(Math.sin(pFacing) * 1.2, 0, Math.cos(pFacing) * 1.2)), third ? 16 : 8, t.colorPrimary, t.colorSecondary);
@@ -1062,14 +1481,18 @@ export function createArena(ctx: Ctx): Arena {
       nextAttack = clock + (third ? 0.42 : 0.24) * haste;
       slow(0.85, 0.15); // tetap lincah saat menembak sambil jalan
       playAnim("cast", 0.34);
+      playSfx("bowShot", third ? 0.5 : 0);
       after(0.07, () => {
         if (!canAct()) return;
         const from = chest().add(new THREE.Vector3(Math.sin(pFacing) * 0.5, 0.15, Math.cos(pFacing) * 0.5));
         const aim = target ? foeChest(target).sub(from) : aimOn ? aimPoint().sub(from) : new THREE.Vector3(Math.sin(pFacing), 0, Math.cos(pFacing));
         const angles = third ? [-0.2, 0, 0.2] : [0];
+        // Overcharged Rounds: tiap serangan ke-4 meledak.
+        const boom = passive("overcharged_rounds") && ++overShots % 4 === 0;
         for (const a of angles) {
           const dir = aim.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
-          fire("arrow", from, dir, { speed: theme && theme.tier > 0 ? 36 : 30, dmg: atk * (third ? 0.6 : 0.75), color: theme?.colorPrimary ?? "#5eead4", radius: 1.1, themed: true });
+          const big = boom && a === 0;
+          fire("arrow", from, dir, { speed: theme && theme.tier > 0 ? 36 : 30, dmg: atk * (third ? 0.6 : 0.75), color: big ? "#fde047" : theme?.colorPrimary ?? "#5eead4", radius: big ? 1.3 : 1.1, themed: true, boom: big });
         }
         flash(from, theme?.colorPrimary ?? "#5eead4", 0.8, 10);
       });
@@ -1083,12 +1506,17 @@ export function createArena(ctx: Ctx): Arena {
         after(0.3, () => pop(pPos.clone().add(new THREE.Vector3(0, ctx.playerTop() + 0.4, 0)), "OVERLOAD SIAP", "info"));
       }
       playAnim("cast", 0.45);
+      playSfx(wkind === "scythe" ? "scythe" : "magic");
       after(0.15, () => {
         if (!canAct()) return;
         const from = chest().add(new THREE.Vector3(Math.sin(pFacing) * 0.6, 0.3, Math.cos(pFacing) * 0.6));
         const dir = target ? foeChest(target).sub(from) : aimOn ? aimPoint().sub(from) : new THREE.Vector3(Math.sin(pFacing), 0.1, Math.cos(pFacing));
         const sz = theme ? [0.75, 1, 1.1, 1.25][theme.tier] : 1;
         fire("orb", from, dir, { speed: third ? 8 : 9.5, dmg: atk * (third ? 1.7 : 1.15), homing: target, color: theme?.colorPrimary ?? (third ? "#d946ef" : "#a855f7"), size: (third ? 0.9 : 0.6) * sz, radius: 1.2, themed: true });
+        // Visual sesuai senjata: lingkaran rune kecil di ujung tongkat/orb; sabit = sapuan bulan sabit.
+        const runeColor = theme?.colorPrimary ?? "#c084fc";
+        vfx.push(createRuneCircle(scene, from.clone(), { radius: wkind === "orb" ? 0.32 : 0.26, color: runeColor, dur: 0.5, spin: 4, low }));
+        if (wkind === "scythe") vfx.push(createSlashArc(scene, pPos.clone().add(new THREE.Vector3(0, 1, 0)), pFacing, { flip: combo === 1, big: third, radius: 2.2, color: "#a855f7", core: "#1e1b4b" }));
         flash(from, theme?.colorPrimary ?? "#c084fc", 0.9, 12);
       });
     }
@@ -1099,6 +1527,7 @@ export function createArena(ctx: Ctx): Arena {
     if (style !== "ranged" || !canAct() || drawStart >= 0) return false;
     drawStart = clock;
     engage(3);
+    playSfx("bowDraw");
     return true;
   };
   /** Lepas tali: tarikan singkat = tembakan biasa (combo), tarikan lama = panah kuat & cepat. */
@@ -1113,6 +1542,7 @@ export function createArena(ctx: Ctx): Arena {
       return;
     }
     const full = charge >= 1;
+    playSfx("bowShot", charge);
     const target = pickTarget(40);
     if (target) pFacing = angleTo(pPos, target.pos);
     else if (aimOn) pFacing = Math.atan2(aimDir.x, aimDir.z);
@@ -1124,7 +1554,8 @@ export function createArena(ctx: Ctx): Arena {
     const from = chest().add(new THREE.Vector3(Math.sin(pFacing) * 0.5, 0.15, Math.cos(pFacing) * 0.5));
     const dir = target ? foeChest(target).sub(from) : aimOn ? aimPoint().sub(from) : new THREE.Vector3(Math.sin(pFacing), 0, Math.cos(pFacing));
     const color = theme ? theme.colorPrimary : full ? "#fde68a" : "#5eead4";
-    fire("arrow", from, dir, { speed: 30 + charge * 26, dmg: atk * (0.8 + charge * 1.4), color, radius: full ? 1.4 : 1.1, themed: true });
+    const boom = passive("overcharged_rounds") && ++overShots % 4 === 0;
+    fire("arrow", from, dir, { speed: 30 + charge * 26, dmg: atk * (0.8 + charge * 1.4), color: boom ? "#fde047" : color, radius: full ? 1.4 : 1.1, themed: true, boom });
     flash(from, color, full ? 1.6 : 0.9, full ? 22 : 12);
     if (full) {
       burst(from.clone(), "#fef3c7", 12, 3);
@@ -1187,6 +1618,7 @@ export function createArena(ctx: Ctx): Arena {
           flash(foeChest(f), "#f87171", 1.4, 24);
         },
       });
+      after(0.2, () => playSfx("sword", 1));
       after(0.2, () => vfx.push(createSlashArc(scene, chest(), pFacing + Math.PI, { big: true, radius: 2.3, color: "#dc2626", core: "#fee2e2" })));
       shake = Math.max(shake, 0.3);
     },
@@ -1205,6 +1637,7 @@ export function createArena(ctx: Ctx): Arena {
         waves.push({ from, dir, speed: 22, length: 14, width: 2.6, t: 0, dmg: atk * 5, hit: new Set(), cast });
         flash(from.clone().setY(from.y + 0.8), "#ef4444", 3, 60);
         darken = Math.max(darken, 0.35);
+        playSfx("heavy", 1);
         shake = Math.max(shake, 0.9);
       });
     },
@@ -1216,6 +1649,7 @@ export function createArena(ctx: Ctx): Arena {
       playAnim("attack", 0.55);
       slow(0.3, 0.45);
       after(0.18, () => {
+        playSfx("heavy", 0.5);
         if (!canAct()) return;
         const at = chest().add(new THREE.Vector3(Math.sin(pFacing) * 0.9, -0.1, Math.cos(pFacing) * 0.9));
         vfx.push(createRingPulse(scene, at, { radius: 2.2, color: "#60a5fa", facing: pFacing, width: 0.22, dur: 0.4 }));
@@ -1251,6 +1685,7 @@ export function createArena(ctx: Ctx): Arena {
         burst(at.clone().setY(at.y + 0.3), "#a8a29e", 26, 5, 0.22);
         flash(at.clone().setY(at.y + 0.4), "#fbbf24", 3, 60);
         darken = Math.max(darken, 0.3);
+        playSfx("heavy", 1);
         shake = Math.max(shake, 1);
         damageArea(at, 3.4, atk * 4.2, { knock: 2, stun: 0.6, cast });
       });
@@ -1278,6 +1713,7 @@ export function createArena(ctx: Ctx): Arena {
             burst(foeChest(f), "#7dd3fc", 12, 3.5);
           }
         }
+        playSfx("bowShot", 1);
         shake = Math.max(shake, 0.25);
       });
     },
@@ -1289,6 +1725,7 @@ export function createArena(ctx: Ctx): Arena {
       slow(0.3, 0.5);
       vfx.push(createRuneCircle(scene, spot, { radius: 2, color: "#38bdf8", dur: 0.8, spin: 2.4, low }));
       after(0.55, () => {
+        playSfx("bowShot", 1);
         if (!active) return;
         const at = target && target.state !== "dead" ? target.pos.clone() : spot;
         at.y = groundAt(at.x, at.z);
@@ -1319,6 +1756,7 @@ export function createArena(ctx: Ctx): Arena {
       playAnim("cast", 0.5);
       const tele = circleTele(spot, 5, "#fde68a");
       tele.set(1);
+      for (let i = 0; i < 6; i++) after(0.35 + i * 0.45, () => playSfx("bowShot", 0.4));
       vfx.push(createStarfall(scene, spot, { radius: 5, dur: 3, color: "#fde68a", groundAt, low }));
       areas.push({ at: spot, r: 5, until: clock + 3, next: clock + 0.35, every: 0.25, dmg: atk * 0.55, cast, end: () => tele.dispose() });
     },
@@ -1329,6 +1767,7 @@ export function createArena(ctx: Ctx): Arena {
       after(0.15, () => {
         if (!canAct()) return;
         vfx.push(createDarkAuraExplosion(scene, chest(), { groundY: pPos.y, low, scale: 1.2 }));
+        playSfx("magic");
         vfx.push(createShockwave(scene, pPos.clone(), { radius: 4.2, color: "#818cf8", low }));
         damageArea(pPos, 3.8, atk * 1.8, { knock: 2.2, cast });
         echo(pPos.clone(), 3.8, atk * 1.8, cast);
@@ -1348,6 +1787,7 @@ export function createArena(ctx: Ctx): Arena {
         vfx.push(createShockwave(scene, spot, { radius: 6, color: "#7c3aed", low }));
         flash(spot.clone().setY(spot.y + 1.2), "#a855f7", 4, 90);
         darken = Math.max(darken, 0.8);
+        playSfx("heavy", 1);
         shake = Math.max(shake, 1);
         damageArea(spot, 4.8, atk * 6, { knock: 2.4, cast });
         echo(spot, 4.8, atk * 6, cast);
@@ -1362,6 +1802,7 @@ export function createArena(ctx: Ctx): Arena {
       slow(0.3, 0.4);
       vfx.push(createRingPulse(scene, spot.clone().setY(spot.y + 0.08), { radius: 3, color: "#9333ea", dur: 0.5, width: 0.1 }));
       after(0.2, () => {
+        playSfx("magic");
         if (!canAct()) return;
         const caught = alive()
           .map((f) => ({ f, d: Math.hypot(f.pos.x - spot.x, f.pos.z - spot.z) }))
@@ -1400,12 +1841,207 @@ export function createArena(ctx: Ctx): Arena {
             if (!active) return;
             vfx.push(createExplosionBall(scene, spot.clone().setY(spot.y + 0.5), { radius: 3.2, inner: "#f0abfc", outer: "#a855f7", low }));
             vfx.push(createShockwave(scene, spot, { radius: 3.4, color: "#d946ef", low }));
+            playSfx("heavy", 1);
             shake = Math.max(shake, 0.8);
             darken = Math.max(darken, 0.3);
             damageArea(spot, 3, atk * 3.5, { knock: 1.5, cast });
             vfx.push(createRuneCircle(scene, spot, { radius: 2.8, color: "#d946ef", dur: 5, spin: 0.5, fire: true, low }));
             areas.push({ at: spot, r: 2.8, until: clock + 5, next: clock + 0.5, every: 0.5, dmg: atk * 0.4, cast });
             echo(spot, 3, atk * 3.5, cast);
+          },
+        }),
+      );
+    },
+    // ======================================================== Vanguard — Shadow Blade (Awakening)
+    phantom_blink: (cast) => {
+      const target = pickTarget(12, true);
+      vfx.push(createShadowFlash(scene, chest(), { low }));
+      invulnUntil = clock + 0.4;
+      // Teleport ke belakang target (atau 6 m ke depan).
+      if (target) {
+        const dx = target.pos.x - pPos.x;
+        const dz = target.pos.z - pPos.z;
+        push(new THREE.Vector2(dx, dz), Math.hypot(dx, dz) + 1.3 + (BIG.has(target.id) ? 0.6 : 0), 0.07);
+      } else push(forward(), 6, 0.07);
+      vfx.push(createGhostTrail(scene, () => pPos, { color: "#7e22ce", dur: 0.25, low }));
+      after(0.09, () => {
+        if (!canAct()) return;
+        if (target && target.state !== "dead") {
+          pFacing = angleTo(pPos, target.pos);
+          face(pFacing, 0.5);
+        }
+        vfx.push(createShadowFlash(scene, chest(), { low }));
+        playAnim("slash", 0.42);
+        slow(0.2, 0.4);
+        // Tebasan X: dua busur menyilang (ungu & hitam).
+        const at = chest().add(new THREE.Vector3(Math.sin(pFacing) * 0.5, 0, Math.cos(pFacing) * 0.5));
+        playSfx("sword", 1);
+        vfx.push(createSlashArc(scene, at, pFacing, { big: true, radius: 2.2, color: "#a855f7", core: "#f5d0fe", tilt: 0.8 }));
+        after(0.07, () => playSfx("dagger", 1));
+        after(0.07, () => vfx.push(createSlashArc(scene, at, pFacing, { big: true, radius: 2.2, color: "#3b0764", core: "#e9d5ff", tilt: -0.8, flip: true })));
+        let hit = 0;
+        for (const f of alive()) {
+          const d = Math.hypot(f.pos.x - pPos.x, f.pos.z - pPos.z);
+          if (d < 2.6 + (BIG.has(f.id) ? 0.5 : 0) && (d < 0.9 || angleDiff(angleTo(pPos, f.pos), pFacing) < THREE.MathUtils.degToRad(70))) {
+            damageFoe(f, atk * (f === target ? 2.8 : 1.6), { knock: 0.5, cast });
+            burst(foeChest(f), "#c084fc", 14, 3.5);
+            hit++;
+          }
+        }
+        flash(at, "#a855f7", 1.8, 30);
+        if (hit) shake = Math.max(shake, 0.35);
+      });
+    },
+    monarch_domain: (cast) => {
+      playAnim("attack", 0.7);
+      slow(0.3, 0.5);
+      const R = 3.8;
+      const dom = createBladeDomain(scene, () => pPos, { dur: 6, radius: R, low });
+      vfx.push(dom);
+      vfx.push(createShockwave(scene, pPos.clone(), { radius: R, color: "#a855f7", low }));
+      flash(chest(), "#a855f7", 3, 60);
+      darken = Math.max(darken, 0.45);
+      playSfx("skill", 1);
+      shake = Math.max(shake, 0.6);
+      // 6 pedang menebas otomatis musuh di dalam lingkaran selama 6 detik.
+      tickers.push({
+        until: clock + 6,
+        next: clock + 0.3,
+        every: 0.45,
+        fn: () => {
+          if (!canAct()) return;
+          for (const f of alive()) {
+            if (Math.hypot(f.pos.x - pPos.x, f.pos.z - pPos.z) > R + (BIG.has(f.id) ? 0.5 : 0.2)) continue;
+            dom.strike(angleTo(pPos, f.pos));
+            damageFoe(f, atk * 0.85, { cast });
+            spark(foeChest(f), "#c084fc", { life: 0.25, size: 0.4, grow: 1 });
+          }
+        },
+      });
+    },
+    // ======================================================== Ranger — Tech Engineer (Awakening)
+    auto_turret: (cast) => {
+      playAnim("cast", 0.4);
+      const drone = createDrone(scene, () => pPos, { dur: 10 });
+      vfx.push(drone);
+      burst(pPos.clone().setY(pPos.y + 2.3), "#22d3ee", 16, 3);
+      // Laser ke musuh terdekat tiap 0,8 dtk selama 10 dtk.
+      tickers.push({
+        until: clock + 10,
+        next: clock + 0.6,
+        every: 0.8,
+        fn: () => {
+          if (!canAct()) return;
+          let best: Foe | null = null;
+          let bd = 16;
+          for (const f of alive()) {
+            const d = Math.hypot(f.pos.x - pPos.x, f.pos.z - pPos.z);
+            if (d < bd) {
+              bd = d;
+              best = f;
+            }
+          }
+          if (!best) return;
+          const to = foeChest(best);
+          playSfx("bowShot", 0.3);
+          drone.fire(to);
+          vfx.push(createLaser(scene, drone.pos.clone(), to, { color: "#22d3ee" }));
+          damageFoe(best, atk * 0.75, { cast });
+          burst(to, "#67e8f9", 8, 2.5);
+        },
+      });
+    },
+    hyperion_cannon: (cast) => {
+      const target = pickTarget(28);
+      aimAt(target, 1.4);
+      playAnim("cast", 1.2);
+      slow(0, 1.3);
+      invulnUntil = clock + 0.6;
+      vfx.push(createRuneCircle(scene, pPos.clone().setY(groundAt(pPos.x, pPos.z) + 0.05), { radius: 2.2, color: "#fbbf24", dur: 1.2, spin: 3, low }));
+      for (let i = 0; i < 10; i++) after(i * 0.05, () => spark(chest(), i % 2 ? "#38bdf8" : "#fde68a", { life: 0.4, size: 0.5, grow: 0.6 }));
+      after(0.55, () => {
+        if (!canAct()) return;
+        const from = chest().add(new THREE.Vector3(Math.sin(pFacing) * 0.8, 0.1, Math.cos(pFacing) * 0.8));
+        const dir = (target && target.state !== "dead" ? foeChest(target).sub(from) : aimOn ? aimPoint().sub(from) : fwd3()).normalize();
+        const len = 28;
+        vfx.push(createPlasmaCannon(scene, from, dir, { length: len, width: 2.4, low }));
+        const g = pPos.clone();
+        g.y = groundAt(g.x, g.z);
+        vfx.push(createShockwave(scene, g, { radius: 4.5, color: "#38bdf8", low }));
+        vfx.push(createRingPulse(scene, g.clone().setY(g.y + 0.1), { radius: 5, color: "#fbbf24", dur: 0.6, width: 0.1 }));
+        const end = from.clone().addScaledVector(dir, len);
+        end.y = groundAt(end.x, end.z);
+        vfx.push(createShockwave(scene, end, { radius: 3.5, color: "#fbbf24", low }));
+        flash(from, "#7dd3fc", 4, 90);
+        darken = Math.max(darken, 0.5);
+        playSfx("heavy", 1);
+        shake = Math.max(shake, 1.1);
+        // Kena sepanjang garis: hantaman awal + 2 tick selama sinar menyala.
+        const hitLine = (mul: number) => {
+          for (const f of alive()) {
+            const v = foeChest(f).sub(from);
+            const along = v.dot(dir);
+            if (along < -0.5 || along > len) continue;
+            if (v.addScaledVector(dir, -along).length() < 1.5 + (BIG.has(f.id) ? 0.5 : 0)) {
+              damageFoe(f, atk * mul, { knock: 0.6, cast, from });
+              burst(foeChest(f), "#fde68a", 10, 4);
+            }
+          }
+        };
+        hitLine(4);
+        after(0.3, () => {
+          if (active) hitLine(1.5);
+        });
+        after(0.6, () => {
+          if (active) hitLine(1.5);
+        });
+      });
+    },
+    // ======================================================== Arcanist — Chronomancer (Awakening)
+    time_dilation: (cast) => {
+      const target = pickTarget(14);
+      aimAt(target, 0.5);
+      const spot = target ? aimSpot(target, 12) : pPos.clone().setY(groundAt(pPos.x, pPos.z));
+      playAnim("spell", 0.7);
+      slow(0.3, 0.5);
+      const R = 5;
+      vfx.push(createTimeDome(scene, spot, { radius: R, dur: 6 }));
+      slowZones.push({ at: spot, r: R, until: clock + 6 });
+      after(0.2, () => {
+        playSfx("magic");
+        if (!canAct()) return;
+        vfx.push(createRingPulse(scene, spot.clone().setY(spot.y + 0.1), { radius: R, color: "#7dd3fc", dur: 0.5, width: 0.08 }));
+        flash(spot.clone().setY(spot.y + 1), "#fbbf24", 2.2, 40);
+        damageArea(spot, R, atk * 1.2, { cast, label: "SLOW" });
+        echo(spot, R, atk * 1.2, cast);
+      });
+    },
+    supernova_genesis: (cast) => {
+      const target = pickTarget(20);
+      aimAt(target, 1);
+      const spot = aimSpot(target, 18);
+      playAnim("spell", 1.3);
+      slow(0.15, 1.2);
+      const R = 6;
+      // Waktu berhenti 2 detik (musuh beku), lalu bintang kosmik meledak.
+      vfx.push(createRingPulse(scene, spot.clone().setY(spot.y + 0.1), { radius: R, color: "#bae6fd", dur: 0.6, width: 0.06 }));
+      damageArea(spot, R, atk * 0.6, { stun: 2, cast, label: "BEKU" });
+      darken = Math.max(darken, 0.4);
+      vfx.push(
+        createSupernova(scene, spot, {
+          charge: 2,
+          radius: R,
+          low,
+          onBlast: () => {
+            if (!active) return;
+            vfx.push(createExplosionBall(scene, spot.clone().setY(spot.y + 1), { radius: R * 0.7, inner: "#fff7d6", outer: "#a855f7", low }));
+            vfx.push(createShockwave(scene, spot, { radius: R + 1, color: "#fbbf24", low }));
+            flash(spot.clone().setY(spot.y + 1.5), "#fde68a", 5, 120);
+            darken = Math.max(darken, 0.8);
+            playSfx("heavy", 1);
+            shake = Math.max(shake, 1.2);
+            damageArea(spot, R, atk * 8, { knock: 2.5, cast });
+            echo(spot, R, atk * 8, cast);
           },
         }),
       );
@@ -1422,16 +2058,33 @@ export function createArena(ctx: Ctx): Arena {
       return;
     }
     if (clock < slotReady[slot]) return;
-    if (mana < n.mana) {
+    const lv = lvOf(n.id);
+    const cost = skillManaCost(n.mana, playerLevel, lv);
+    if (mana < cost) {
       pop(top, "Mana kurang", "info");
       return;
     }
     const run = SKILLS[n.id.split(".")[1]];
     if (!run) return;
-    mana -= n.mana;
-    slotReady[slot] = clock + n.cd * (1 - cdr);
-    if (n.kind === "ult") pop(top.clone().setY(top.y + 0.2), n.name.toUpperCase(), "info");
-    run(++castSeq);
+    mana -= cost;
+    const awake = lv >= SKILL_MAX_LEVEL;
+    const ult = n.kind === "ult";
+    slotReady[slot] = clock + Math.max(1, n.cd - skillCdCut(lv)) * (1 - cdr);
+    if (ult) pop(top.clone().setY(top.y + 0.2), n.name.toUpperCase(), "info");
+    const seq = ++castSeq;
+    casts.set(seq, { power: skillPower(lv) * (awake && ult ? 1.2 : 1), awake, kind: ult ? "ult" : "active", mark: n.mark, hit: new Set(), pulled: false });
+    if (casts.size > 40) casts.delete(casts.keys().next().value as number);
+    playSfx(ult ? (awake ? "awaken" : style === "mage" ? "ultMagic" : "ult") : "skill");
+    if (awake) for (let i = 0; i < 6; i++) after(i * 0.05, () => spark(chest(), i % 2 ? "#fbbf24" : "#fff7d6", { life: 0.4, size: 0.4, grow: 0.5 }));
+    run(seq);
+    // Temporal Echo: 25% peluang cooldown skill langsung pulih.
+    if (passive("temporal_echo") && Math.random() < 0.25) {
+      slotReady[slot] = clock;
+      after(0.3, () => {
+        pop(pPos.clone().add(new THREE.Vector3(0, ctx.playerTop() + 0.6, 0)), "TEMPORAL ECHO!", "info");
+        vfx.push(createRingPulse(scene, chest(), { radius: 1.6, color: "#fbbf24", dur: 0.5, width: 0.12 }));
+      });
+    }
   };
   const dash = () => {
     if (!canAct() || stamina < 25 || clock < dashReady) return;
@@ -1444,6 +2097,7 @@ export function createArena(ctx: Ctx): Arena {
     pFacing = Math.atan2(dir.x, dir.y);
     face(pFacing, 0.3);
     playAnim("roll", 0.45);
+    playSfx("dash");
     for (let i = 0; i < 6; i++) after(i * 0.04, () => spark(chest(), COMBAT_STYLES[style].color, { life: 0.3, size: 0.45 }));
     if (passive("quickstep")) {
       quickUntil = clock + 3;
@@ -1467,6 +2121,11 @@ export function createArena(ctx: Ctx): Arena {
     for (const a of areas) a.end?.();
     areas.length = 0;
     dots.length = 0;
+    tickers.length = 0;
+    slowZones.length = 0;
+    for (const f of [...marks.keys()]) clearMark(f);
+    casts.clear();
+    tempoStacks = 0;
     waves.length = 0;
     pulls.length = 0;
     sweeps.length = 0;
@@ -1481,7 +2140,7 @@ export function createArena(ctx: Ctx): Arena {
   };
   const slotHud = (slot: "E" | "R" | "Q") => {
     const n = skillById(loadout[slot]);
-    return n ? { id: n.id, name: n.name, color: n.color, left: Math.max(0, slotReady[slot] - clock), cd: n.cd * (1 - cdr), mana: n.mana } : null;
+    return n ? { id: n.id, name: n.name, color: n.color, left: Math.max(0, slotReady[slot] - clock), cd: Math.max(1, n.cd - skillCdCut(lvOf(n.id))) * (1 - cdr), mana: skillManaCost(n.mana, playerLevel, lvOf(n.id)) } : null;
   };
   const combat: FieldCombat = {
     setFighter(fi) {
@@ -1495,7 +2154,7 @@ export function createArena(ctx: Ctx): Arena {
       maxHp = fi.stats.hp;
       hp = active ? Math.max(1, Math.round(maxHp * ratio)) : maxHp;
       atk = fi.stats.atk;
-      critMul = fi.critMul ?? 1.5;
+      critMul = (fi.critMul ?? 1.5) + (fi.kind === "double_dagger" ? 0.2 : 0); // Sovereign's Bloodlust: +20% Crit Damage
       critRate = fi.stats.critRate ?? 0.15;
       def = fi.stats.def ?? 0;
       const lvChanged = fi.level !== playerLevel;
@@ -1512,7 +2171,9 @@ export function createArena(ctx: Ctx): Arena {
       skillDmg = fi.stats.skillDmg ?? 0;
       lifesteal = fi.stats.lifesteal ?? 0;
       theme = fi.vfx ?? null;
+      wkind = fi.kind ?? null;
       loadout = fi.loadout ?? { E: null, R: null, Q: null, P: null };
+      skillLevels = fi.skillLevels ?? {};
       const manaRatio = maxMana > 0 ? mana / maxMana : 1;
       maxMana = fi.stats.mp ?? MANA_MAX;
       mana = Math.min(maxMana, Math.round(maxMana * manaRatio));
@@ -1543,8 +2204,37 @@ export function createArena(ctx: Ctx): Arena {
         })(),
         engaged: clock < engagedUntil,
         down,
-        target: tg ? { name: tg.name, hp: Math.round(tg.hp), max: tg.max } : null,
+        target: tg
+          ? {
+              name: tg.name,
+              hp: Math.round(tg.hp),
+              max: tg.max,
+              lv: tg.lv,
+              element: FOE_ELEMENT[tg.id] ?? "shadow",
+              dist: Math.hypot(tg.pos.x - pPos.x, tg.pos.z - pPos.z),
+              boss: !!tg.title || isBossFoe(tg.id),
+              bars: FOES[tg.id]?.boss === "world" ? WORLD_BOSS_BARS : undefined,
+            }
+          : null,
       };
+    },
+    restore(kind, fraction) {
+      if (!active || down) return false;
+      const head = pPos.clone().add(new THREE.Vector3(0, 2.1, 0));
+      if (kind === "hp") {
+        if (hp >= maxHp) return false;
+        const add = Math.min(maxHp - hp, maxHp * fraction);
+        hp += add;
+        pop(head, `+${Math.round(add)} HP`, "heal");
+        playSfx("potion");
+      } else {
+        if (mana >= maxMana) return false;
+        const add = Math.min(maxMana - mana, maxMana * fraction);
+        mana += add;
+        pop(head, `+${Math.round(add)} MP`, "info");
+        playSfx("potion");
+      }
+      return true;
     },
     input(a) {
       if (a === "attack") attack();
@@ -1554,7 +2244,7 @@ export function createArena(ctx: Ctx): Arena {
       else dash();
     },
     foeDots() {
-      return foes.filter((f) => f.state !== "dead").map((f) => ({ x: f.pos.x, z: f.pos.z, boss: f.id === "golem" || f.id === "treant" || f.id === "skel_warrior" }));
+      return foes.filter((f) => f.state !== "dead").map((f) => ({ x: f.pos.x, z: f.pos.z, boss: isBossFoe(f.id) }));
     },
     drainKills() {
       const out = { ...kills };
@@ -1563,6 +2253,47 @@ export function createArena(ctx: Ctx): Arena {
     },
     restoreKills(k) {
       for (const [id, n] of Object.entries(k)) kills[id] = (kills[id] ?? 0) + n;
+    },
+    setSharedBoss(next, authoritative = false) {
+      const prev = shared;
+      shared = next;
+      for (const f of foes) {
+        if (next && f.id === next.id) {
+          if (!prev || prev.event !== next.event) {
+            // Event baru: bos bangkit penuh dengan HP bersama.
+            if (f.state === "dead") f.respawnAt = clock;
+          }
+          f.max = next.max;
+          if (f.state !== "dead") {
+            if (next.hp <= 0) {
+              f.hp = 0;
+              f.bar.sprite.visible = false;
+              killFoe(f, false);
+            } else {
+              // HP server dikurangi damage yang belum terkirim. Status berkala (bukan balasan kiriman damage) bisa
+              // lebih lama dari damage yang sedang dikirim → jangan pernah menaikkan HP dalam event yang sama.
+              const serverHp = Math.max(1, next.hp - bossDmg);
+              f.hp = authoritative || !prev || prev.event !== next.event ? serverHp : Math.min(f.hp, serverHp);
+              drawBar(f);
+            }
+          }
+        } else if (prev && !next && f.id === prev.id) {
+          // Event selesai: kembali jadi bos pribadi.
+          levelFoe(f);
+          if (f.state !== "dead") f.hp = f.max;
+          else if (!Number.isFinite(f.respawnAt)) f.respawnAt = clock + 5;
+          drawBar(f);
+        }
+      }
+      if (!next) bossDmg = 0;
+    },
+    drainBossDamage() {
+      const d = bossDmg;
+      bossDmg = 0;
+      return d;
+    },
+    restoreBossDamage(d) {
+      if (shared) bossDmg += d;
     },
   };
 
@@ -1629,7 +2360,11 @@ export function createArena(ctx: Ctx): Arena {
       return d;
     };
     const slimeHop = HOPPY.has(f.id) ? 0.6 + Math.abs(Math.sin(t * 3.2 + f.home.x)) * 0.8 : 1;
-    const canSee = active && !down && !pSafe;
+    // Pemain terbang tinggi → monster tidak menyerang & tidak mulai mengejar; yang sudah mengejar menunggu di bawah
+    // (tidak pulang & tidak pulih), supaya terbang tidak dipakai untuk "mereset" monster.
+    const seeGround = active && !down && !pSafe;
+    const high = pAlt > AIR_GAP;
+    const canSee = seeGround && !high;
 
     if (f.state === "dead") {
       f.dying = Math.min(1, f.dying + dt / 1.1);
@@ -1656,11 +2391,11 @@ export function createArena(ctx: Ctx): Arena {
         engage();
       }
     } else if (f.state === "return") {
-      // Kembali ke sarang & pulih penuh.
+      // Kembali ke sarang. Monster biasa pulih penuh; bos (mini/world) TIDAK pulih — HP-nya tetap.
       if (walkTo(f.home.x, f.home.z, ai.speed * 1.3) < 0.4) {
         f.state = "idle";
         f.t = -1;
-        f.hp = f.max;
+        if (!FOES[f.id]?.boss && !f.title) f.hp = f.max;
         drawBar(f);
       }
     } else if (f.state === "stun") {
@@ -1670,9 +2405,12 @@ export function createArena(ctx: Ctx): Arena {
         drawBar(f);
       }
     } else if (f.state === "chase") {
-      if (!canSee || fromHome > 22 || distP > spec.aggro * 2.6) {
+      if (!seeGround || fromHome > 22 || distP > spec.aggro * 2.6) {
         f.state = "return";
         f.t = 0;
+      } else if (high) {
+        // Menunggu di bawah pemain yang terbang: menghadap ke atas-pemain, tidak menyerang.
+        turnTo(Math.atan2(toP.x, toP.y), 6);
       } else {
         engage(2);
         turnTo(Math.atan2(toP.x, toP.y), 8);
@@ -1831,13 +2569,16 @@ export function createArena(ctx: Ctx): Arena {
     m.mixer?.update(dt);
     for (const mat of m.mats) {
       mat.emissive.copy(mat.userData.baseEmissive as THREE.Color);
-      if (f.flash > 0) mat.emissive.lerp(WHITE, f.flash * 0.85);
+      // Hit-flash: putih sekejap lalu merah, memudar (±0,2 dtk).
+      if (f.flash > 0) mat.emissive.lerp(f.flash > 0.55 ? WHITE : HIT_RED, f.flash > 0.55 ? f.flash * 0.9 : (f.flash / 0.55) * 0.8);
       mat.emissiveIntensity = (mat.userData.baseIntensity as number) + f.flash * 1.5;
     }
     const sp = dt > 0 ? Math.hypot(f.pos.x - ox, f.pos.z - oz) / dt : 0;
     m.tick?.({ t, dt, state: f.state, windup: f.state === "windup" ? Math.min(1, f.t / ai.windup) : 0, flash: f.flash, moving: sp > 0.25 && f.state !== "strike", speed: sp });
     // Bar HP tampil setelah musuh muncul.
-    f.bar.sprite.visible = f.state !== "dead" && f.spawn > 0.6 && (f.state !== "idle" || f.hp < f.max) && distP < 30;
+    // Label nama/HP hanya ≤ 28 m dari pemain, memudar halus mulai 22 m.
+    f.bar.sprite.visible = f.state !== "dead" && f.spawn > 0.6 && (f.state !== "idle" || f.hp < f.max) && distP < 28;
+    f.bar.sprite.material.opacity = 1 - THREE.MathUtils.smoothstep(distP, 22, 28);
     f.bar.sprite.position.set(r.position.x, r.position.y + f.height * s0 + 0.35, r.position.z);
     if (f.state === "stun") r.rotation.z = Math.sin(t * 30) * 0.05;
     else r.rotation.z = 0;
@@ -1846,6 +2587,7 @@ export function createArena(ctx: Ctx): Arena {
   const update = (dt: number, t: number, player: { pos: THREE.Vector3; facing: number; move: THREE.Vector3 }) => {
     clock += dt;
     pPos.copy(player.pos);
+    pAlt = pPos.y - groundAt(pPos.x, pPos.z);
     if (clock >= faceUntil) faceAngle = null;
     if (faceAngle === null) pFacing = player.facing;
     if (player.move.lengthSq() > 0.01) moveDir.copy(player.move).setY(0).normalize();
@@ -1877,9 +2619,10 @@ export function createArena(ctx: Ctx): Arena {
     }
     if (active && !down) {
       if (clock > staminaWait) stamina = Math.min(100, stamina + 30 * dt);
-      // Mana pulih terus (lebih cepat di luar pertarungan); HP pulih 4 dtk setelah terakhir terkena, di luar pertarungan.
+      // Mana pulih pelan: 1,2%/dtk saat bertarung, 4%/dtk di luar pertarungan (+ dari serangan dasar yang kena).
+      // HP pulih 4 dtk setelah terakhir terkena, di luar pertarungan.
       const calm = clock >= engagedUntil;
-      mana = Math.min(maxMana, mana + (calm ? 9 : 3.5) * (maxMana / MANA_MAX) * dt);
+      mana = Math.min(maxMana, mana + (calm ? 0.04 : 0.012) * maxMana * dt);
       if (calm && clock - hurtAt > 4) hp = Math.min(maxHp, hp + maxHp * 0.05 * dt);
       // Sapuan Dash Strike.
       for (let i = sweeps.length - 1; i >= 0; i--) {
@@ -1894,7 +2637,27 @@ export function createArena(ctx: Ctx): Arena {
         if (clock > sw.until) sweeps.splice(i, 1);
       }
     }
-    for (const f of foes) updateFoe(f, dt, t);
+    // Culling jarak: monster > 110 m dari pemain tidak di-update & tidak digambar (dunia besar, ringan di browser).
+    for (const f of foes) {
+      const far = (f.pos.x - pPos.x) ** 2 + (f.pos.z - pPos.z) ** 2 > 110 * 110;
+      if (far) {
+        if (!f.culled) {
+          f.culled = true;
+          if (f.model) f.model.root.visible = false;
+          f.bar.sprite.visible = false;
+        }
+        continue;
+      }
+      if (f.culled) {
+        f.culled = false;
+        if (f.model) f.model.root.visible = f.state !== "dead" || f.dying > 0;
+      }
+      // Time Dilation: monster di dalam kubah melambat 60%.
+      const slowed = slowZones.length > 0 && slowZones.some((z) => Math.hypot(f.pos.x - z.at.x, f.pos.z - z.at.z) < z.r);
+      updateFoe(f, slowed ? dt * 0.4 : dt, t);
+    }
+    for (let i = slowZones.length - 1; i >= 0; i--) if (clock >= slowZones[i].until) slowZones.splice(i, 1);
+    if (clock >= tempoUntil) tempoStacks = 0;
 
     // Proyektil: gerak, homing, deteksi kena (jarak < radius), jejak partikel.
     for (let i = projs.length - 1; i >= 0; i--) {
@@ -1922,6 +2685,14 @@ export function createArena(ctx: Ctx): Arena {
         for (const f of alive()) {
           if (p.pos.distanceTo(foeChest(f)) < p.radius + (BIG.has(f.id) ? 0.4 : 0)) {
             const crit = damageFoe(f, p.dmg, { from: p.pos, knock: p.kind === "orb" ? 0.35 : 0.15 });
+            if (p.boom) {
+              const g = p.pos.clone().setY(groundAt(p.pos.x, p.pos.z) + 0.05);
+              vfx.push(createExplosionBall(scene, p.pos.clone(), { radius: 1.8, inner: "#fef9c3", outer: "#22d3ee", low }));
+              vfx.push(createShockwave(scene, g, { radius: 2.6, color: "#22d3ee", low }));
+              damageArea(p.pos, 2.6, atk * 1.2, { knock: 0.9 });
+              pop(p.pos.clone().setY(p.pos.y + 1.2), "OVERCHARGE!", "info");
+              shake = Math.max(shake, 0.3);
+            }
             if (p.themed) themeImpact(p.pos.clone(), { crit });
             burst(p.pos, p.color, p.kind === "orb" ? 14 : 6, p.kind === "orb" ? 3.5 : 2.5);
             flash(p.pos, p.color, p.kind === "orb" ? 1.3 : 0.8, p.kind === "orb" ? 20 : 10);
@@ -1981,6 +2752,27 @@ export function createArena(ctx: Ctx): Arena {
         damageFoe(d.f, d.dmg, { dot: true, crit: 0, cast: d.cast });
         burst(foeChest(d.f), d.color, 5, 1.5, 0.1);
       }
+    }
+    // Efek berkala (drone, Monarch Domain).
+    for (let i = tickers.length - 1; i >= 0; i--) {
+      const tk = tickers[i];
+      if (!active || clock >= tk.until) {
+        tickers.splice(i, 1);
+        continue;
+      }
+      if (clock >= tk.next) {
+        tk.next += tk.every;
+        tk.fn();
+      }
+    }
+    // Label tanda combo di atas kepala (berkedip di detik terakhir).
+    for (const [f, m] of marks) {
+      if (f.state === "dead" || clock >= m.until || f.culled) {
+        clearMark(f);
+        continue;
+      }
+      m.s.position.copy(foeHead(f)).setY(f.pos.y + f.height + 0.75);
+      m.s.material.opacity = m.until - clock < 1 ? 0.5 + Math.sin(clock * 18) * 0.5 : 1;
     }
     // Gelombang Ragnarok Cleave: kena sekali per musuh saat dilewati.
     for (let i = waves.length - 1; i >= 0; i--) {

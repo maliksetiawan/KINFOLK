@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/format";
+import { GameLogo } from "./GameLogo";
 
 const TIPS = [
   "Tips: Tekan [M] untuk membuka peta dunia — titik kuning adalah bos yang bisa menjatuhkan gear.",
@@ -13,10 +14,10 @@ const TIPS = [
   "Tips: Alokasikan Attribute Points (AP) lewat menu [C] setiap kali naik level untuk memperkuat karaktermu.",
   "Tips: Perhatikan lingkaran merah di bawah musuh! Tekan [F] atau [Klik Kanan] untuk menghindar.",
   "Tips: Vanguard (Melee) sangat unggul dalam pertahanan dekat, sementara Arcanist (Witch) menguasai serangan area.",
-  "Tips: Kalahkan monster di sekitar Portal Arena dan hutan untuk koin & EXP, lalu belanjakan koinnya di Merchant Market untuk kosmetik baru.",
+  "Tips: Enam dunia menunggu — dari Whispering Woods (Lv 1) sampai Abyssal Demon Realm (Lv 56+). Demon Overlord menjatuhkan Abyssal Core untuk enhance gear MYTHIC.",
   "Tips: Ganti gaya rambut, baju, atau sepatu di Wardrobe tanpa memengaruhi level karaktermu.",
   "Tips: Ranger menyerang dari jarak jauh. Tahan klik kiri untuk ngeker, dan pakai Backflip [E] untuk menjaga jarak.",
-  "Tips: Kunjungi Hall of Memories di barat Plaza untuk membaca Buku Tamu dan Sejarah komunitas.",
+  "Tips: Kunjungi Hall of Memories di barat Plaza untuk membaca Sejarah komunitas KINFOLK.",
 ] as const;
 
 const TIP_MS = 4000;
@@ -26,8 +27,8 @@ const BACKGROUNDS = ["/images/loading-screen.jpg", "/images/loading-screen-2.jpg
 const BG_MS = 2000;
 
 function statusFor(pct: number): string {
-  if (pct <= 20) return "Menghubungkan ke Kinfolk Realm...";
-  if (pct <= 50) return "Memuat peta Campfire Plaza...";
+  if (pct <= 20) return "Menghubungkan ke Realms of the Abyss...";
+  if (pct <= 50) return "Memuat peta dunia...";
   if (pct <= 75) return "Menyiapkan model karakter...";
   if (pct <= 95) return "Menyelaraskan portal dimensi...";
   return "Memasuki dunia...";
@@ -158,10 +159,10 @@ export function LoadingScreen({
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(0,0,0,0.55)_100%)]" aria-hidden />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-black via-black/40 to-transparent" aria-hidden />
 
-      {/* Judul kecil di atas */}
-      <p className="absolute left-1/2 top-6 -translate-x-1/2 font-display text-sm tracking-[0.5em] text-white/80 drop-shadow-[0_2px_8px_rgba(0,0,0,0.8)] sm:top-8 sm:text-base">
-        KINFOLK REALM
-      </p>
+      {/* Logo resmi di tengah atas (bar progres di bawah layar) */}
+      <div className="absolute inset-x-0 top-4 flex justify-center px-4 sm:top-6">
+        <GameLogo priority sizes="(max-width: 640px) 80vw, 520px" className="w-[min(32rem,82vw)]" />
+      </div>
 
       {/* Bar pemuatan + tips */}
       <div className="absolute inset-x-0 bottom-0 flex flex-col items-center px-5 pb-10 sm:pb-14">

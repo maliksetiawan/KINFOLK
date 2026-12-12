@@ -5,8 +5,8 @@ import { features } from "@/config/features";
 import { supabaseConfig } from "@/config/site";
 
 export const metadata: Metadata = {
-  title: "Dunia KINFOLK",
-  description: "Jelajahi padang rumput KINFOLK dengan karakter buatanmu sendiri.",
+  title: "KINFOLK: Realms of the Abyss",
+  description: "KINFOLK: Realms of the Abyss — MMORPG dark fantasy: enam dunia dari Whispering Woods sampai Abyssal Demon Realm.",
 };
 
 export default function DuniaPage() {
@@ -15,8 +15,8 @@ export default function DuniaPage() {
   const account = supabaseConfig.url && supabaseConfig.publishableKey ? { url: supabaseConfig.url, key: supabaseConfig.publishableKey } : null;
 
   return (
-    <section aria-label="Dunia KINFOLK">
-      <h1 className="sr-only">Dunia KINFOLK</h1>
+    <section aria-label="KINFOLK: Realms of the Abyss">
+      <h1 className="sr-only">KINFOLK: Realms of the Abyss</h1>
       <WorldView account={account} history={features.history} />
     </section>
   );

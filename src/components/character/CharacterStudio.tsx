@@ -1,5 +1,6 @@
 "use client";
 
+import type { CostumeLook } from "@/lib/character/costumes";
 import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -176,8 +177,8 @@ export interface GameAccount {
   maxSlots: number;
   /** Item toko yang sudah dibeli akun (lemari bersama). */
   listItems?: () => Promise<string[]>;
-  /** Gear milik satu karakter (untuk tampilan & stat di layar Pilih Karakter). */
-  gearOf?: (characterId: number) => Promise<GearItem[]>;
+  /** Gear & kostum yang terlihat milik satu karakter (tampilan & stat di layar Pilih Karakter = sama dengan in-game). */
+  gearOf?: (characterId: number) => Promise<{ gear: GearItem[]; costume: CostumeLook | null }>;
 }
 
 /** Mode pembuat karakter untuk satu slot akun. */

@@ -5,6 +5,8 @@ import Reveal from "@/components/Reveal";
 import { formatDate } from "@/lib/format";
 import { getApprovedMessages, guestbookEnabled } from "@/lib/guestbook";
 import GuestbookForm from "./GuestbookForm";
+import { notFound } from "next/navigation";
+import { features } from "@/config/features";
 
 export const metadata: Metadata = {
   title: "Buku Tamu",
@@ -14,6 +16,8 @@ export const metadata: Metadata = {
 };
 
 export default async function BukuTamuPage() {
+  // Buku Tamu sedang dimatikan — nyalakan lagi lewat features.guestbook.
+  if (!features.guestbook) notFound();
   const messages = await getApprovedMessages();
 
   return (

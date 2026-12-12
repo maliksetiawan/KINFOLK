@@ -8,11 +8,11 @@ import {
   ArrowUp,
   ChevronLeft,
   Coins,
+  Feather,
   Gem,
   HelpCircle,
   Loader2,
   Lock,
-  Shirt,
   Sparkles,
   X,
 } from "lucide-react";
@@ -33,6 +33,8 @@ import { freeSP, loadoutFor, parseBuild, totalSP, type SkillBuild } from "@/lib/
 import { LoadoutStrip, SkillTreePanel } from "./SkillTreePanel";
 import { GearCard, GearDrawer } from "./GearPanel";
 import { equippedBySlot, fmt, GEAR_SLOTS, gearLook, gearTotals, parseGear, type GearItem, type GearLook, type GearSlot } from "@/lib/character/gear";
+import { costumeConfig, type CostumeLook } from "@/lib/character/costumes";
+import { playSfx } from "@/lib/character/audio";
 import { enhanceGear, equipGear, gameState } from "@/lib/character/account";
 import type { Stage } from "@/lib/character/scene";
 import { ExpBar, LevelName, TitleBadge } from "./LevelTitle";
@@ -52,7 +54,8 @@ export interface ProfileCharacter {
   gear: GearItem[] | null;
 }
 
-type Tab = "basic" | "skills";
+export type ProfileTab = "basic" | "skills" | "costume";
+type Tab = ProfileTab;
 
 export function CharacterProfileMenu({
   account,
@@ -60,11 +63,16 @@ export function CharacterProfileMenu({
   coins,
   shards,
   enh,
+  cores = null,
   onClose,
   onSaveAlloc,
   onSaveBuild,
+  onUpgradeSkill,
+  scrolls = null,
   onGearUpdate,
-  onWardrobe,
+  initialTab,
+  costumeTab,
+  costume = null,
 }: {
   account: AccountConfig | null;
   /** Karakter yang sedang dimainkan (data terbaru dari dunia). */
@@ -73,18 +81,28 @@ export function CharacterProfileMenu({
   shards: number | null;
   /** Enhancement Shards. */
   enh: number | null;
+  cores?: number | null;
   onClose: () => void;
   /** Gear / saldo berubah (enhance, pasang) — perbarui state dunia bila karakter yang dimainkan. */
-  onGearUpdate: (characterId: number, gear: unknown, wallet: { coins?: number; enh?: number }) => void;
+  onGearUpdate: (characterId: number, gear: unknown, wallet: { coins?: number; enh?: number; cores?: number }) => void;
   /** Simpan alokasi AP karakter `id` ke server. */
   onSaveAlloc: (id: number, alloc: Alloc) => Promise<void>;
   /** Simpan skill build karakter `id` ke server; mengembalikan build yang tersimpan. */
   onSaveBuild: (id: number, build: SkillBuild) => Promise<SkillBuild>;
-  onWardrobe: (() => void) | null;
+  /** Naikkan level skill karakter `id`; mengembalikan build terbaru. */
+  onUpgradeSkill?: (id: number, skill: string) => Promise<SkillBuild>;
+  /** Skill Scroll di dompet akun. */
+  scrolls?: number | null;
+  /** Tab yang dibuka pertama (K = langsung ke Skill Tree). */
+  initialTab?: ProfileTab;
+  /** Isi tab Costume (wardrobe kostum karakter yang dimainkan). */
+  costumeTab?: React.ReactNode;
+  /** Kostum yang terlihat pada karakter yang dimainkan (showcase 3D). */
+  costume?: CostumeLook | null;
 }) {
   const [roster, setRoster] = useState<GameCharacter[] | null>(null);
   const [viewSlot, setViewSlot] = useState(current.slot);
-  const [tab, setTab] = useState<Tab>("basic");
+  const [tab, setTab] = useState<Tab>(initialTab ?? "basic");
   const [assignOpen, setAssignOpen] = useState(false);
   const [help, setHelp] = useState(false);
   /** Alokasi slot lain yang baru disimpan di menu ini (sebelum roster dimuat ulang). */
@@ -142,7 +160,9 @@ export function CharacterProfileMenu({
   const totals = useMemo(() => gearTotals(view.gear ?? [], view.config.role), [view.gear, view.config.role]);
   const profile = useMemo(() => combatProfile(view.config, view.level, view.alloc, totals), [view, totals]);
   const equipped = equippedBySlot(gearList);
-  const look = useMemo(() => gearLook(view.gear ?? [], view.config.role), [view.gear, view.config.role]);
+  const isCurrent = viewSlot === current.slot;
+  const showConfig = useMemo(() => (isCurrent ? costumeConfig(view.config, costume) : view.config), [isCurrent, view.config, costume]);
+  const look = useMemo<GearLook>(() => ({ ...gearLook(view.gear ?? [], view.config.role), costume: isCurrent ? costume : null, costumeFem: view.config.gender === "f" }), [view.gear, view.config.role, view.config.gender, isCurrent, costume]);
   const unspent = unspentAP(view.level, view.alloc);
   const role = view.config.role;
   const roleName = ROLE_NAMES[role];
@@ -198,7 +218,7 @@ export function CharacterProfileMenu({
                   ))}
                 </ul>
                 <p className="mt-2 text-white/60">
-                  Stat dasar naik eksponensial tiap level & dikali gelar (×1.0 → ×4.0 di Kinfolk Mythic). Gear (Common/R/SR/SSR) didapat dari bos Portal Arena, Merchant Market &
+                  Stat dasar naik eksponensial tiap level & dikali gelar (×1.0 → ×4.0 di Kinfolk Mythic). Gear (Common/R/SR/SSR) didapat dari bos zona monster, Merchant Market &
                   Mystery Chest, lalu di-enhance sampai Lv. 20 pakai Koin + Enhancement Shards. Blessing Stones aktif di Lv 15/30/45/60.
                 </p>
               </div>
@@ -244,7 +264,7 @@ export function CharacterProfileMenu({
               onClick={() => setTab("skills")}
               className={cn("mt-3 w-full rounded-sm px-2 py-1.5 text-[11px] font-semibold transition", sp > 0 ? "bg-amber-400/15 text-amber-200 ring-1 ring-amber-300/40 hover:bg-amber-400/25" : "bg-white/5 text-white/60 hover:bg-white/10")}
             >
-              {sp > 0 ? `${sp} SP belum dipakai · buka Skill Tree` : `Skill Tree · SP ${totalSP(view.level)} total (+1 tiap 5 level)`}
+              {sp > 0 ? `${sp} SP belum dipakai · buka Skill Tree` : `Skill Tree · SP ${totalSP(view.level) + view.build.bonusSP} total (+1 tiap 5 level)`}
             </button>
           </div>
 
@@ -271,7 +291,7 @@ export function CharacterProfileMenu({
 
         {/* ---- Tengah: karakter 3D + pindah slot */}
         <section className="relative order-first flex min-h-[26rem] flex-col items-center lg:order-none lg:min-h-0">
-          <Showcase config={view.config} gear={look} />
+          <Showcase config={showConfig} gear={look} />
           <div className="relative z-10 -mt-2 mb-1 flex items-center gap-0 overflow-hidden rounded-sm border border-sky-300/25 bg-black/40 backdrop-blur" role="tablist" aria-label="Slot karakter">
             {slots.map((s, i) => (
               <button
@@ -296,7 +316,13 @@ export function CharacterProfileMenu({
 
         {/* ---- Kanan: identitas, power, gear / skill detail */}
         <section className="flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:pl-1">
-          {tab === "basic" ? (
+          {tab === "costume" && costumeTab ? (
+            isCurrent ? (
+              costumeTab
+            ) : (
+              <p className="arise-panel p-4 text-sm text-white/70">Costume hanya bisa diatur untuk karakter yang sedang dimainkan.</p>
+            )
+          ) : tab === "basic" ? (
             <>
               <div className="arise-panel p-4">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-sky-200/70">
@@ -349,27 +375,40 @@ export function CharacterProfileMenu({
                 build={view.build}
                 cdr={profile.cdr}
                 readOnly={view.id === null}
+                coins={coins}
+                scrolls={scrolls}
                 onChange={async (next) => {
                   if (view.id === null) return;
                   const saved = await onSaveBuild(view.id, next);
                   if (view.slot !== current.slot) setSavedBuilds((m) => ({ ...m, [view.id as number]: saved }));
                 }}
+                onUpgrade={
+                  onUpgradeSkill
+                    ? async (skill) => {
+                        if (view.id === null) return;
+                        const saved = await onUpgradeSkill(view.id, skill);
+                        if (view.slot !== current.slot) setSavedBuilds((m) => ({ ...m, [view.id as number]: saved }));
+                      }
+                    : undefined
+                }
               />
               <p className="text-[11px] text-white/50">Klik kiri = serangan dasar · F / klik kanan = dodge{role === "ranged" ? " · tahan klik kiri = ngeker" : ""}</p>
             </>
           )}
 
-          {/* Sub-tab kanan bawah */}
-          <div className="mt-auto flex justify-end gap-1 pt-1" role="tablist" aria-label="Tampilan profil">
+          {/* Sub-tab (rata kiri) */}
+          <div className="mt-auto flex justify-start gap-1 pt-1" role="tablist" aria-label="Tampilan profil">
             <SubTab active={tab === "basic"} onClick={() => setTab("basic")}>
               Basic
             </SubTab>
             <SubTab active={tab === "skills"} onClick={() => setTab("skills")}>
               Skills
             </SubTab>
-            <SubTab active={false} disabled={!onWardrobe || viewSlot !== current.slot} onClick={() => onWardrobe?.()}>
-              <Shirt className="size-3.5" aria-hidden /> Wardrobe
-            </SubTab>
+            {costumeTab && (
+              <SubTab active={tab === "costume"} onClick={() => setTab("costume")}>
+                <Feather className="size-3.5" aria-hidden /> Costume
+              </SubTab>
+            )}
           </div>
         </section>
       </div>
@@ -398,6 +437,7 @@ export function CharacterProfileMenu({
           items={gearList}
           coins={coins}
           enh={enh}
+          cores={cores}
           readOnly={view.id === null || !account}
           onClose={() => setDrawer(null)}
           onEquip={async (gearId) => {
@@ -409,10 +449,12 @@ export function CharacterProfileMenu({
           }}
           onEnhance={async (gearId) => {
             if (view.id === null || !account) return;
+            const before = (view.gear ?? []).find((g) => g.id === gearId)?.level ?? 0;
             const r = await enhanceGear(account, gearId);
             const list = parseGear(r.gear);
+            playSfx((list.find((g) => g.id === gearId)?.level ?? 0) > before ? "enhance" : "fail");
             if (view.slot !== current.slot) setOtherGear((m) => ({ ...m, [view.id as number]: list }));
-            onGearUpdate(view.id, r.gear, { coins: r.wallet, enh: r.enh });
+            onGearUpdate(view.id, r.gear, { coins: r.wallet, enh: r.enh, cores: r.cores });
           }}
         />
       )}

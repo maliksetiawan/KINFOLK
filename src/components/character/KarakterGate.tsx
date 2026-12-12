@@ -1,12 +1,12 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, Eye, EyeOff, Loader2, MailCheck, RotateCw } from "lucide-react";
 import CharacterStudio, { type GameAccount } from "@/components/character/CharacterStudio";
 import CharacterSelect from "@/components/character/CharacterSelect";
 import { gameState } from "@/lib/character/account";
 import { parseGear } from "@/lib/character/gear";
+import { costumeLook, parseCostume } from "@/lib/character/costumes";
 import {
   MAX_SLOTS,
   NotConfirmedError,
@@ -25,6 +25,8 @@ import {
   type AccountConfig,
 } from "@/lib/character/account";
 import { cn } from "@/lib/format";
+import { GameLogo, GAME_TITLE } from "@/components/character/rpg/GameLogo";
+import { AbyssImageBackdrop } from "@/components/character/rpg/AbyssBackdrop";
 
 type Mode = "login" | "register" | "sent";
 
@@ -67,7 +69,11 @@ export default function KarakterGate({ config }: { config: AccountConfig | null 
             nameAvailable: (name, except) => gameNameAvailable(config, name, except),
             maxSlots: MAX_SLOTS,
             listItems: () => listItems(config),
-            gearOf: (id) => gameState(config, id).then((st) => parseGear(st.gear)),
+            gearOf: (id) =>
+              gameState(config, id).then((st) => ({
+                gear: parseGear(st.gear),
+                costume: costumeLook(parseCostume(st.costume), st.costumes ?? []),
+              })),
           }
         : null,
     [config, session],
@@ -89,7 +95,7 @@ export default function KarakterGate({ config }: { config: AccountConfig | null 
 }
 
 const inputClass =
-  "mt-1.5 w-full rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-sm text-white placeholder:text-silver-600 focus:border-azure-300/60 focus:outline-none";
+  "mt-1.5 w-full rounded-xl border border-violet-300/20 bg-black/55 px-4 py-2.5 text-sm text-white placeholder:text-silver-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] focus:border-rose-300/60 focus:bg-black/70 focus:shadow-[0_0_14px_rgba(225,29,72,0.25)] focus:outline-none";
 
 function AuthScreen({ config }: { config: AccountConfig }) {
   const [mode, setMode] = useState<Mode>("login");
@@ -194,12 +200,24 @@ function AuthScreen({ config }: { config: AccountConfig }) {
   );
 
   return (
-    <div className="relative grid min-h-[100svh] place-items-center overflow-hidden bg-[radial-gradient(ellipse_90%_70%_at_50%_30%,#1d2433,#07080c)] px-4 pb-10 pt-24 text-white">
-      <div className="w-full max-w-sm rounded-[1.6rem] border border-white/12 bg-ink-950/55 p-6 shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:p-7">
+    <div className="relative flex min-h-[100svh] justify-center overflow-hidden bg-[#08030d] px-4 pb-10 pt-[max(9rem,24vh)] text-white">
+      {/* Latar gerbang Abyss (gambar penuh + napas zoom + bara api) */}
+      <AbyssImageBackdrop />
+      <div className="relative z-10 flex w-full max-w-sm flex-col items-center">
+      {/* Logo resmi tepat di bawah Gerhana Merah latar; tepi kotak logo dilebur ke kabut (mask + blend lighten) */}
+      <GameLogo priority sizes="(max-width: 640px) 90vw, 420px" className="-mb-2 w-[min(24rem,88vw)] drop-shadow-[0_0_28px_rgba(220,38,38,0.35)]" />
+      {/* Kartu login: kaca obsidian + bingkai gradien ungu→merah yang mengalir pelan + ornamen sudut runik */}
+      <div className="abyss-card-border relative w-full rounded-[1.6rem] p-px shadow-[0_0_40px_-6px_rgba(139,92,246,0.35),0_0_60px_-20px_rgba(220,38,38,0.45)]">
+      {(["left-2 top-2 border-l-2 border-t-2", "right-2 top-2 border-r-2 border-t-2", "left-2 bottom-2 border-l-2 border-b-2", "right-2 bottom-2 border-r-2 border-b-2"] as const).map((c) => (
+        <span key={c} className={`pointer-events-none absolute z-10 size-4 rounded-[3px] border-rose-300/70 ${c}`} aria-hidden />
+      ))}
+      <span className="pointer-events-none absolute left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-1/2 rotate-45 border border-violet-300/70 bg-[#12061c] p-1" aria-hidden>
+        <span className="block size-1.5 bg-rose-400 shadow-[0_0_8px_#fb7185]" />
+      </span>
+      <div className="w-full rounded-[calc(1.6rem-1px)] bg-[rgba(12,8,22,0.72)] p-6 backdrop-blur-[12px] sm:p-7">
         <div className="flex flex-col items-center text-center">
-          <Image src="/images/kinfolk-logo.jpeg" alt="KINFOLK" width={64} height={64} priority className="size-16 rounded-full" />
-          <p className="mt-3 text-[10px] uppercase tracking-[0.4em] text-silver-500">KINFOLK · Karakter</p>
-          <h2 className="mt-2 text-xl font-medium">
+          <p className="text-[10px] uppercase tracking-[0.4em] text-rose-200/70">{GAME_TITLE}</p>
+          <h2 className="mt-2 font-display text-xl font-semibold tracking-wide text-white [text-shadow:0_0_18px_rgba(168,85,247,0.45)]">
             {mode === "login" ? "Masuk ke akun game" : mode === "register" ? "Buat akun game" : "Cek email kamu"}
           </h2>
         </div>
@@ -289,7 +307,7 @@ function AuthScreen({ config }: { config: AccountConfig }) {
             <button
               type="submit"
               disabled={busy}
-              className="mt-1 flex w-full items-center justify-center gap-2 rounded-full bg-white py-2.5 text-sm font-medium text-ink-950 transition hover:bg-silver-100 disabled:opacity-60"
+              className="mt-1 flex w-full items-center justify-center gap-2 rounded-full bg-linear-to-r from-[#b91c1c] via-[#be185d] to-[#7c3aed] py-2.5 text-sm font-bold tracking-wide text-white shadow-[0_0_18px_rgba(220,38,38,0.55),0_0_30px_-6px_rgba(124,58,237,0.6)] ring-1 ring-rose-300/40 transition hover:brightness-115 hover:shadow-[0_0_26px_rgba(244,63,94,0.75),0_0_36px_-6px_rgba(139,92,246,0.8)] disabled:opacity-60"
             >
               {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
               {mode === "login" ? "Masuk" : "Daftar"}
@@ -314,6 +332,8 @@ function AuthScreen({ config }: { config: AccountConfig }) {
             </p>
           </form>
         )}
+      </div>
+      </div>
       </div>
     </div>
   );
