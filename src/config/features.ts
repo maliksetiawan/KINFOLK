@@ -28,6 +28,8 @@ export interface FeatureFlags {
   music: boolean;
   /** Tab/tautan "Game Gathering Memories" (situs luar). */
   gathering: boolean;
+  /** Beranda (/). `false` = Beranda juga 404 → seluruh situs tertutup. */
+  home: boolean;
 }
 
 export const features: FeatureFlags = {
@@ -41,4 +43,5 @@ export const features: FeatureFlags = {
   join: true,
   music: true,
   gathering: true,
+  home: true,
 };

@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -46,6 +47,7 @@ import { cn, formatDate } from "@/lib/format";
 const valueIcons = [TreeDeciduous, KeyRound, Sprout] as const;
 
 export default async function HomePage() {
+  if (!features.home) notFound();
   const latestActivities = features.activities ? toActivities(await getActivityYears()).slice(0, 3) : [];
 
   return (

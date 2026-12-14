@@ -8,7 +8,7 @@ export interface NavItem {
 }
 
 export const navItems: NavItem[] = [
-  { href: "/", label: "Beranda" },
+  ...(features.home ? [{ href: "/" as const, label: "Beranda" }] : []),
   // Fitur yang dimatikan tidak tampil di menu sama sekali (halamannya 404).
   ...(features.history ? [{ href: "/sejarah" as const, label: "Sejarah" }] : []),
   ...(features.members ? [{ href: "/anggota" as const, label: "Anggota" }] : []),

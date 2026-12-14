@@ -24,6 +24,7 @@ export default function NotFound() {
           Mungkin link-nya salah ketik, atau halamannya sudah pindah. Tenang — pintu rumah KINFOLK selalu terbuka.
         </p>
         <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
+          {features.home ? (
           <Link
             href="/"
             className="group inline-flex items-center gap-2 rounded-full bg-linear-to-b from-white to-silver-300 px-7 py-3 text-sm font-semibold text-ink-950 transition hover:shadow-[0_0_40px_rgba(255,255,255,0.3)]"
@@ -31,6 +32,7 @@ export default function NotFound() {
             Pulang ke Beranda
             <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
           </Link>
+          ) : null}
           {features.members ? (
           <Link
             href="/anggota"
