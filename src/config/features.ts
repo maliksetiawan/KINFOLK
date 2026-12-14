@@ -24,9 +24,9 @@ export interface FeatureFlags {
 
 export const features: FeatureFlags = {
   history: false,
-  activities: true,
+  activities: false,
   communityFacts: false,
   gallery: false,
-  characters: true,
+  characters: false,
   guestbook: false,
 };
