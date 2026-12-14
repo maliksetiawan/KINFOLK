@@ -1,3 +1,5 @@
+import { features } from "@/config/features";
+import { notFound } from "next/navigation";
 import { allMembers, getMemberBySlug, memberGroupOf, memberLabel, memberSlug } from "@/data/kinfolk-data";
 import { ogContentType, ogSize, PhotoFan, portraitFromPublic, renderPageOg } from "@/lib/og";
 
@@ -10,6 +12,7 @@ export function generateStaticParams() {
 }
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
+  if (!features.members) notFound();
   const { slug } = await params;
   const member = getMemberBySlug(slug) ?? allMembers[0];
   if (!member) throw new Error("Data anggota kosong");

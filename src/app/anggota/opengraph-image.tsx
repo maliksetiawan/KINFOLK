@@ -1,3 +1,5 @@
+import { features } from "@/config/features";
+import { notFound } from "next/navigation";
 import { join } from "node:path";
 import { totalMemberCount } from "@/data/kinfolk-data";
 import { ogContentType, ogSize, PhotoFan, posterDataUrl, renderPageOg } from "@/lib/og";
@@ -16,6 +18,7 @@ const photos = await Promise.all([
 
 
 export default function Image() {
+  if (!features.members) notFound();
   return renderPageOg({
     eyebrow: "Keluarga Kami",
     title: "Anggota",

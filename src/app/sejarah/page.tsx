@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { History as HistoryIcon } from "lucide-react";
-import { ComingSoonPage } from "@/components/ComingSoon";
+import { notFound } from "next/navigation";
 import { features } from "@/config/features";
 import Link from "next/link";
 import { ArrowRight, CalendarClock, KeyRound, Quote, Sparkles, TreeDeciduous, type LucideIcon } from "lucide-react";
@@ -33,16 +32,8 @@ const symbolIcons: Record<LogoMeaning["symbol"], LucideIcon> = {
 };
 
 export default function SejarahPage() {
-  if (!features.history) {
-    return (
-      <ComingSoonPage
-        eyebrow="Sejarah KINFOLK"
-        title="Perjalanan Kami"
-        description="Kisah lengkap perjalanan KINFOLK — dari awal berdiri hingga hari ini — sedang kami tulis bersama seluruh keluarga. Nantikan ceritanya!"
-        icon={HistoryIcon}
-      />
-    );
-  }
+  // Fitur dimatikan → halaman disembunyikan (404), bukan "Coming Soon".
+  if (!features.history) notFound();
 
   return (
     <>

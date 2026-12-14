@@ -37,11 +37,13 @@ export default function Footer() {
                 </Link>
               </li>
             ))}
-            <li>
-              <Link href="/gabung" className="text-silver-400 transition hover:text-white">
-                Gabung KINFOLK
-              </Link>
-            </li>
+            {features.join ? (
+              <li>
+                <Link href="/gabung" className="text-silver-400 transition hover:text-white">
+                  Gabung KINFOLK
+                </Link>
+              </li>
+            ) : null}
             {realmsLink ? (
               <li>
                 <Link href={realmsLink.href} className="text-rose-300 transition hover:text-white">
@@ -49,6 +51,7 @@ export default function Footer() {
                 </Link>
               </li>
             ) : null}
+            {gameLink ? (
             <li>
               <a
                 href={gameLink.href}
@@ -59,6 +62,7 @@ export default function Footer() {
                 {gameLink.label} ↗<span className="sr-only"> (dibuka di tab baru)</span>
               </a>
             </li>
+            ) : null}
           </ul>
         </div>
 

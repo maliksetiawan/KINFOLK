@@ -1,3 +1,4 @@
+import { features } from "@/config/features";
 import Link from "next/link";
 import { ArrowRight, Compass } from "lucide-react";
 import HeroSparkles from "@/components/home/HeroSparkles";
@@ -30,12 +31,14 @@ export default function NotFound() {
             Pulang ke Beranda
             <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
           </Link>
+          {features.members ? (
           <Link
             href="/anggota"
             className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.03] px-7 py-3 text-sm font-medium text-silver-200 transition hover:border-white/35 hover:text-white"
           >
             Temui keluarga kami
           </Link>
+          ) : null}
         </div>
       </Reveal>
     </section>

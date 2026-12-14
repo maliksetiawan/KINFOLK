@@ -1,6 +1,7 @@
+import { notFound } from "next/navigation";
 import { communityProfile, timelineEvents } from "@/data/kinfolk-data";
 import { features } from "@/config/features";
-import { ComingSoonBadge, ogContentType, ogSize, renderPageOg } from "@/lib/og";
+import { ogContentType, ogSize, renderPageOg } from "@/lib/og";
 
 export const alt = "Sejarah KINFOLK — perjalanan dari tujuh teman menjadi keluarga lintas kota";
 export const size = ogSize;
@@ -10,14 +11,7 @@ export const contentType = ogContentType;
 const years = [...new Set(timelineEvents.map((event) => event.year.slice(0, 4)))];
 
 export default function Image() {
-  if (!features.history) {
-    return renderPageOg({
-      eyebrow: "Sejarah KINFOLK",
-      title: "Sejarah",
-      description: "Kisah perjalanan KINFOLK sedang kami tulis bersama seluruh keluarga. Nantikan ceritanya!",
-      aside: <ComingSoonBadge />,
-    });
-  }
+  if (!features.history) notFound();
   return renderPageOg({
     eyebrow: `${communityProfile.foundedYear} — Sekarang`,
     title: "Sejarah",
