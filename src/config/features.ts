@@ -2,8 +2,8 @@
  * Saklar konten per branch.
  *
  * - Branch `main`        → semua `true`  (versi lengkap, termasuk data dummy).
- * - Branch `production`  → konten yang datanya masih dummy di-set `false`,
- *                          sehingga tampil sebagai "Coming Soon".
+ * - Branch `production`  → fitur yang belum siap di-set `false`,
+ *                          sehingga disembunyikan dari menu & halamannya 404.
  *
  * Saat data asli sudah siap, ubah saklarnya menjadi `true` di branch production.
  */
@@ -20,6 +20,14 @@ export interface FeatureFlags {
   characters: boolean;
   /** Halaman Buku Tamu. `false` = disembunyikan dari menu & /buku-tamu jadi 404. */
   guestbook: boolean;
+  /** Halaman Anggota (+ profil) & section anggota/ulang tahun/Kin of the Day di Beranda. `false` = disembunyikan & 404. */
+  members: boolean;
+  /** Halaman "Cara Bergabung" (/gabung) + tombolnya. `false` = disembunyikan & 404. */
+  join: boolean;
+  /** Pemutar musik melayang & section Soundtrack di Beranda. */
+  music: boolean;
+  /** Tab/tautan "Game Gathering Memories" (situs luar). */
+  gathering: boolean;
 }
 
 export const features: FeatureFlags = {
@@ -29,4 +37,8 @@ export const features: FeatureFlags = {
   gallery: false,
   characters: true,
   guestbook: false,
+  members: true,
+  join: true,
+  music: true,
+  gathering: true,
 };

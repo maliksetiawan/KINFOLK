@@ -3,9 +3,7 @@ import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
-  CalendarHeart,
   ChevronDown,
-  History,
   KeyRound,
   MapPin,
   MoveRight,
@@ -14,7 +12,6 @@ import {
   TreeDeciduous,
 } from "lucide-react";
 import CategoryBadge from "@/components/CategoryBadge";
-import { ComingSoonSection } from "@/components/ComingSoon";
 import HeroLogo from "@/components/HeroLogo";
 import CountUp from "@/components/home/CountUp";
 import BirthdayCorner from "@/components/home/BirthdayCorner";
@@ -76,6 +73,7 @@ export default async function HomePage() {
           </div>
 
           <div className="hero-rise mt-10 flex w-full flex-col items-center justify-center gap-3 [animation-delay:0.45s] sm:flex-row">
+            {features.history || features.members ? (
             <Link
               href={features.history ? "/sejarah" : "/anggota"}
               className="group inline-flex w-full items-center justify-center gap-2 rounded-full bg-linear-to-b from-white to-silver-300 px-7 py-3 text-sm font-semibold text-ink-950 shadow-[0_0_30px_rgba(255,255,255,0.15)] transition hover:shadow-[0_0_40px_rgba(255,255,255,0.3)] sm:w-auto"
@@ -83,7 +81,8 @@ export default async function HomePage() {
               {features.history ? "Kenali Kisah Kami" : "Temui Keluarga"}
               <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
             </Link>
-            {features.history ? (
+            ) : null}
+            {features.history && features.members ? (
               <Link
                 href="/anggota"
                 className="inline-flex w-full items-center justify-center rounded-full border border-white/15 bg-white/[0.03] px-7 py-3 text-sm font-medium text-silver-200 transition hover:border-white/35 hover:text-white sm:w-auto"
@@ -113,7 +112,7 @@ export default async function HomePage() {
 
       <WordMarquee />
 
-      <BirthdayCorner members={allMembers} />
+      {features.members ? <BirthdayCorner members={allMembers} /> : null}
 
       {/* ======================================================= Tentang */}
       <section id="tentang" className="scroll-mt-20 px-4 py-20 sm:px-6 sm:py-28" aria-labelledby="identitas-title">
@@ -184,6 +183,7 @@ export default async function HomePage() {
       </section>
 
       {/* ================================================ The Kinfolk */}
+      {features.members ? (
       <section className="relative py-20 sm:py-28" aria-labelledby="family-home-title">
         <div
           className="pointer-events-none absolute left-1/2 top-1/3 h-96 w-[60rem] max-w-full -translate-x-1/2 -translate-y-1/2 rounded-full bg-azure-500/15 blur-3xl"
@@ -218,8 +218,9 @@ export default async function HomePage() {
           <MemberMarquee members={boys} direction="left" />
         </Reveal>
       </section>
+      ) : null}
 
-      <KinOfTheDay members={allMembers} />
+      {features.members ? <KinOfTheDay members={allMembers} /> : null}
 
       {/* ======================================================== Sejarah */}
       {features.history ? (
@@ -281,14 +282,7 @@ export default async function HomePage() {
           </ol>
         </Reveal>
       </section>
-      ) : (
-        <ComingSoonSection
-          eyebrow={`Sejak ${communityProfile.foundedYear}`}
-          title="Jejak Perjalanan"
-          description="Kisah perjalanan KINFOLK dari awal hingga sekarang sedang kami rangkum — nantikan ceritanya di sini."
-          icon={History}
-        />
-      )}
+      ) : null}
 
       {/* ======================================================= Kegiatan */}
       {features.activities && latestActivities.length > 0 ? (
@@ -391,16 +385,9 @@ export default async function HomePage() {
           </ul>
         </div>
       </section>
-      ) : (
-        <ComingSoonSection
-          eyebrow="Kegiatan"
-          title="Momen yang Kami Rayakan"
-          description="Galeri gathering, meetup, dan event online KINFOLK sedang disiapkan — foto-foto kebersamaan kami segera tampil di sini."
-          icon={CalendarHeart}
-        />
-      )}
+      ) : null}
 
-      <SoundtrackSection playlist={soundtrack} />
+      {features.music ? <SoundtrackSection playlist={soundtrack} /> : null}
 
       {/* ============================================================ CTA */}
       <section className="px-4 pb-4 sm:px-6">
@@ -420,6 +407,7 @@ export default async function HomePage() {
               rumah ini ada di tanganmu.
             </p>
             <SocialLinks socials={communityProfile.socials} withLabel className="relative mt-8 justify-center" />
+            {features.join ? (
             <Link
               href="/gabung"
               className="relative mt-6 inline-flex items-center gap-2 rounded-full bg-linear-to-b from-white to-silver-300 px-8 py-3.5 text-sm font-semibold text-ink-950 transition hover:shadow-[0_0_40px_rgba(255,255,255,0.3)]"
@@ -427,6 +415,7 @@ export default async function HomePage() {
               Cara bergabung
               <ArrowRight className="size-4" aria-hidden />
             </Link>
+            ) : null}
           </div>
         </Reveal>
       </section>

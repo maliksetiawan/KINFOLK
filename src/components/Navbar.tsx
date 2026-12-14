@@ -116,6 +116,7 @@ export default function Navbar() {
           {realmsLink ? (
             <>
               {/* Game Gathering Memories: tab biasa (tautan luar) */}
+              {gameLink ? (
               <li>
                 <a
                   href={gameLink.href}
@@ -130,6 +131,7 @@ export default function Navbar() {
                   <span className="sr-only">(dibuka di tab baru)</span>
                 </a>
               </li>
+              ) : null}
               {/* Tombol unggulan: KINFOLK — Realms of the Abyss (gelap ala logo: obsidian, merah darah, rune ungu) */}
               <li className="ml-2">
                 <Link
@@ -156,7 +158,7 @@ export default function Navbar() {
                 </Link>
               </li>
             </>
-          ) : (
+          ) : gameLink ? (
             <li className="ml-2">
             <a
               href={gameLink.href}
@@ -177,7 +179,7 @@ export default function Navbar() {
               <span className="sr-only">(dibuka di tab baru)</span>
             </a>
           </li>
-          )}
+          ) : null}
         </ul>
 
         {/* Mobile toggle */}
@@ -244,6 +246,7 @@ export default function Navbar() {
               })}
               {realmsLink ? (
                 <>
+                  {gameLink ? (
                   <motion.li initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * navItems.length }}>
                     <a
                       href={gameLink.href}
@@ -257,6 +260,7 @@ export default function Navbar() {
                       <span className="sr-only">(dibuka di tab baru)</span>
                     </a>
                   </motion.li>
+                  ) : null}
                   <motion.li initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.04 * (navItems.length + 1) }} className="mt-2">
                     <Link
                       href={realmsLink.href}
@@ -273,7 +277,7 @@ export default function Navbar() {
                     </Link>
                   </motion.li>
                 </>
-              ) : (
+              ) : gameLink ? (
               <motion.li
                 initial={{ opacity: 0, x: -12 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -295,7 +299,7 @@ export default function Navbar() {
                   <span className="sr-only">(dibuka di tab baru)</span>
                 </a>
               </motion.li>
-              )}
+              ) : null}
             </ul>
           </motion.div>
         ) : null}

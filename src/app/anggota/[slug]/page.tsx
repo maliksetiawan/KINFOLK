@@ -1,3 +1,4 @@
+import { features } from "@/config/features";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -74,6 +75,7 @@ function ProfileSkeleton() {
 }
 
 export default function MemberProfilePage({ params }: PageProps<"/anggota/[slug]">) {
+  if (!features.members) notFound();
   return (
     <Suspense fallback={<ProfileSkeleton />}>
       <MemberProfile params={params} />

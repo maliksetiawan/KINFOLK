@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { ArrowDown, CalendarDays, CalendarHeart as CalendarHeartIcon, ChevronDown, Hourglass, Images } from "lucide-react";
+import { ArrowDown, CalendarDays, ChevronDown, Hourglass, Images } from "lucide-react";
 import ActivityGallery from "@/components/ActivityGallery";
-import { ComingSoonPage } from "@/components/ComingSoon";
+import { notFound } from "next/navigation";
 import TiltCard from "@/components/motion/TiltCard";
 import PageHeader from "@/components/PageHeader";
 import Reveal from "@/components/Reveal";
@@ -19,16 +19,8 @@ export const metadata: Metadata = {
 };
 
 export default async function KegiatanPage() {
-  if (!features.activities) {
-    return (
-      <ComingSoonPage
-        eyebrow="Kegiatan KINFOLK"
-        title="Galeri Kegiatan"
-        description="Dokumentasi gathering, meetup, dan event online KINFOLK sedang kami kumpulkan. Foto dan cerita kebersamaan kami akan segera tampil di sini."
-        icon={CalendarHeartIcon}
-      />
-    );
-  }
+  // Fitur dimatikan → halaman disembunyikan (404), bukan "Coming Soon".
+  if (!features.activities) notFound();
 
   const activityYears = await getActivityYears();
   const activities = toActivities(activityYears);

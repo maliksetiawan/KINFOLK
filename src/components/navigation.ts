@@ -9,9 +9,10 @@ export interface NavItem {
 
 export const navItems: NavItem[] = [
   { href: "/", label: "Beranda" },
-  { href: "/sejarah", label: "Sejarah", soon: !features.history },
-  { href: "/anggota", label: "Anggota" },
-  { href: "/kegiatan", label: "Kegiatan", soon: !features.activities },
+  // Fitur yang dimatikan tidak tampil di menu sama sekali (halamannya 404).
+  ...(features.history ? [{ href: "/sejarah" as const, label: "Sejarah" }] : []),
+  ...(features.members ? [{ href: "/anggota" as const, label: "Anggota" }] : []),
+  ...(features.activities ? [{ href: "/kegiatan" as const, label: "Kegiatan" }] : []),
   // Galeri sedang diturunkan (features.gallery) — tidak tampil di menu.
   ...(features.gallery ? [{ href: "/galeri" as const, label: "Galeri" }] : []),
   // Buku Tamu sedang dimatikan (features.guestbook) — tidak tampil di menu.
@@ -25,7 +26,9 @@ export const navItems: NavItem[] = [
 export const realmsLink = features.characters ? ({ href: "/karakter", label: "Realms of the Abyss", short: "Abyss" } as const) : null;
 
 /** Tautan ke situs luar — dibuka di tab baru. */
-export const gameLink = {
-  href: "https://scarlettgathering.vercel.app/",
-  label: "Game Gathering Memories",
-} as const;
+export const gameLink = features.gathering
+  ? ({
+      href: "https://scarlettgathering.vercel.app/",
+      label: "Game Gathering Memories",
+    } as const)
+  : null;

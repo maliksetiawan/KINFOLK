@@ -1,3 +1,5 @@
+import { features } from "@/config/features";
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, HeartHandshake, KeyRound, MessageCircleHeart, ShieldCheck, Sparkles } from "lucide-react";
@@ -18,6 +20,7 @@ export const metadata: Metadata = {
 const stepIcons = [MessageCircleHeart, HeartHandshake, KeyRound] as const;
 
 export default function GabungPage() {
+  if (!features.join) notFound();
   return (
     <>
       <PageHeader

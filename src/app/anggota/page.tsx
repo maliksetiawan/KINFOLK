@@ -1,3 +1,5 @@
+import { features } from "@/config/features";
+import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import MemberSections from "@/components/MemberSections";
 import { memberGroups } from "@/data/kinfolk-data";
@@ -10,6 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default function AnggotaPage() {
+  if (!features.members) notFound();
   return (
     <>
       <h1 className="sr-only">Anggota KINFOLK</h1>

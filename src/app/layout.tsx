@@ -1,3 +1,4 @@
+import { features } from "@/config/features";
 import type { Metadata, Viewport } from "next";
 import { Cinzel, Geist } from "next/font/google";
 import Footer from "@/components/Footer";
@@ -71,7 +72,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {children}
           </main>
           <Footer />
-          <MusicPlayer playlist={soundtrack} tracks={soundtrackTracks} />
+          {features.music ? <MusicPlayer playlist={soundtrack} tracks={soundtrackTracks} /> : null}
           <CustomCursor />
           <Analytics />
         </MotionProvider>
