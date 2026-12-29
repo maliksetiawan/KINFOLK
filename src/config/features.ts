@@ -30,6 +30,8 @@ export interface FeatureFlags {
   gathering: boolean;
   /** Beranda (/). `false` = Beranda juga 404 → seluruh situs tertutup. */
   home: boolean;
+  /** Menu "Liga KINFOLK" (/liga): klasemen, jadwal, playoff & pendaftaran turnamen 2vs2. */
+  league: boolean;
 }
 
 export const features: FeatureFlags = {
@@ -44,4 +46,5 @@ export const features: FeatureFlags = {
   music: true,
   gathering: true,
   home: true,
+  league: true,
 };
