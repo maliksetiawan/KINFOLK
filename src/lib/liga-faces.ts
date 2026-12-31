@@ -29,3 +29,14 @@ export const LIGA_FACES: Record<string, { x: number; y: number; w: number }> = {
   "teguh": { "x": 22.6, "y": 17.7, "w": 18.2 },
   "zia": { "x": 79.9, "y": 15.1, "w": 25.3 }
 };
+
+/** Kunci file potongan dari path foto anggota, mis. "/minister/reza adiatama.jpeg" → "reza-adiatama". */
+export const cutoutKey = (avatar: string) =>
+  (avatar.split("/").pop() ?? "").replace(/\.[^.]+$/, "").toLowerCase().replace(/ /g, "-");
+
+/** Foto potongan tanpa background untuk seorang anggota (null bila belum ada). */
+export function memberCutout(avatar: string): { src: string; face: { x: number; y: number; w: number } } | null {
+  const key = cutoutKey(avatar);
+  const face = LIGA_FACES[key];
+  return face ? { src: `/liga/cutout/${key}.webp`, face } : null;
+}

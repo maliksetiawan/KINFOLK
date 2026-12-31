@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useMemo, useSyncExternalStore } from "react";
 import MemberPhoto from "@/components/MemberPhoto";
-import TiltCard from "@/components/motion/TiltCard";
 import { memberLabel, memberSlug, type Member } from "@/data/kinfolk-data";
 
 /** Urutan acak tetap (seeded) supaya giliran tidak berurutan sesuai daftar. */
@@ -45,24 +44,19 @@ export default function KinOfTheDay({ members }: { members: Member[] }) {
     : "";
 
   return (
-    <section className="relative px-4 py-20 sm:px-6 sm:py-28" aria-labelledby="kotd-title">
-      <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
-      <div
-        className="pointer-events-none absolute right-1/4 top-1/2 h-80 w-80 -translate-y-1/2 rounded-full bg-azure-500/20 blur-3xl"
-        aria-hidden
-      />
+    <section className="relative border-t border-silver-100/15 px-5 py-24 sm:px-8 sm:py-32" aria-labelledby="kotd-title">
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-20">
         <div>
-          <p className="flex items-center gap-3 text-xs font-medium uppercase tracking-[0.35em] text-azure-300">
-            <Sparkles className="size-4" aria-hidden />
-            Sorotan Keluarga
+          <p className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-brick-bright">
+            <span className="h-px w-6 bg-brick-bright" aria-hidden />
+            Giliran tampil
           </p>
-          <h2 id="kotd-title" className="mt-4 font-display text-4xl font-semibold text-chrome sm:text-5xl">
-            Sorotan Saat Ini
+          <h2 id="kotd-title" className="mt-4 font-display text-5xl leading-[0.92] text-silver-50 sm:text-6xl">
+            Lagi disorot
           </h2>
-          <p className="mt-4 max-w-lg text-base leading-relaxed text-silver-400 sm:text-lg">
-            Setiap 10 menit, satu anggota mendapat panggungnya sendiri di sini. Tunggu sebentar untuk melihat siapa
-            berikutnya!
+          <p className="mt-5 max-w-lg text-base leading-relaxed text-silver-300 sm:text-lg">
+            Tiap 10 menit gantian satu orang yang nongol di sini. Semua pengunjung lihat orang yang sama — jadi kalau
+            kamu yang muncul, screenshot.
           </p>
 
           <AnimatePresence mode="wait">
@@ -75,19 +69,25 @@ export default function KinOfTheDay({ members }: { members: Member[] }) {
                 transition={{ duration: 0.6, ease: [0.34, 1.56, 0.64, 1] }}
                 className="mt-8"
               >
-                <p className="font-display text-3xl font-semibold text-silver-50 sm:text-4xl">{member.name}</p>
-                <p className="mt-1 text-sm uppercase tracking-[0.25em] text-silver-500">{memberLabel(member)}</p>
+                <p className="font-display text-6xl leading-none text-silver-50 sm:text-7xl">{member.nickname ?? member.name}</p>
+                <p className="mt-2 text-xs uppercase tracking-[0.2em] text-silver-400">
+                  {member.nickname ? `${member.name} · ` : null}
+                  {memberLabel(member)}
+                </p>
+                {member.funFact ? (
+                  <p className="mt-3 font-serif text-xl italic text-brick-bright">&ldquo;{member.funFact}&rdquo;</p>
+                ) : null}
                 <div className="mt-6 flex flex-wrap items-center gap-4">
                   <Link
                     href={`/anggota/${memberSlug(member)}`}
-                    className="group inline-flex items-center gap-2 rounded-full bg-linear-to-b from-white to-silver-300 px-6 py-3 text-sm font-semibold text-ink-950 transition hover:shadow-[0_0_30px_rgba(255,255,255,0.3)]"
+                    className="group inline-flex items-center gap-2 border-b border-silver-50/40 pb-1 text-sm font-semibold uppercase tracking-[0.16em] text-silver-50 transition-colors hover:border-brick-bright hover:text-brick-bright"
                   >
-                    Lihat profil {member.name}
+                    Profil {member.nickname ?? member.name}
                     <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
                   </Link>
                   {countdown ? (
-                    <span className="text-xs text-silver-500">
-                      Berganti dalam <span className="font-mono tabular-nums text-silver-300">{countdown}</span>
+                    <span className="text-[11px] uppercase tracking-[0.18em] text-silver-500">
+                      Ganti dalam <span className="tabular-nums text-silver-200">{countdown}</span>
                     </span>
                   ) : null}
                 </div>
@@ -99,8 +99,8 @@ export default function KinOfTheDay({ members }: { members: Member[] }) {
         </div>
 
         <div className="mx-auto w-full max-w-xs">
-          <TiltCard className="rounded-[2rem]" maxTilt={8}>
-            <div className="relative aspect-[3/4] overflow-hidden rounded-[2rem] border border-white/15 bg-ink-800 shadow-[0_40px_100px_-30px_rgba(74,108,247,0.6)]">
+          <div className="rotate-[1.5deg] bg-paper p-3 pb-12 shadow-[0_30px_60px_-20px_rgb(0_0_0/0.7)]">
+            <div className="relative aspect-[3/4] overflow-hidden bg-ink-800">
               <AnimatePresence mode="wait">
                 {member ? (
                   <motion.div
@@ -112,17 +112,17 @@ export default function KinOfTheDay({ members }: { members: Member[] }) {
                     transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
                   >
                     <MemberPhoto member={member} sizes="320px" />
-                    <div className="absolute inset-0 bg-linear-to-t from-ink-950/70 via-transparent to-transparent" aria-hidden />
-                  </motion.div>
+                                      </motion.div>
                 ) : (
                   <div className="absolute inset-0 animate-pulse bg-white/[0.03]" aria-hidden />
                 )}
               </AnimatePresence>
-              <span className="absolute left-4 top-4 z-10 rounded-full border border-azure-300/40 bg-ink-950/75 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-azure-300 backdrop-blur">
-                ✦ Sorotan
-              </span>
             </div>
-          </TiltCard>
+            {/* Tulisan tangan ala foto polaroid */}
+            <p className="mt-3 text-center font-serif text-xl italic text-coal">
+              {member ? (member.nickname ?? member.name) : "…"}
+            </p>
+          </div>
         </div>
       </div>
     </section>

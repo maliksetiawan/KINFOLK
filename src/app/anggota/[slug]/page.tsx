@@ -6,7 +6,6 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft, ArrowRight, Cake, Users } from "lucide-react";
 import MemberPhoto from "@/components/MemberPhoto";
-import TiltCard from "@/components/motion/TiltCard";
 import Reveal from "@/components/Reveal";
 import RoleBadge from "@/components/RoleBadge";
 import { SocialLinks } from "@/components/SocialIcon";
@@ -49,11 +48,11 @@ function MiniCard({ member }: { member: Member }) {
   return (
     <Link
       href={`/anggota/${memberSlug(member)}`}
-      className="group relative block aspect-[3/4] overflow-hidden rounded-2xl border border-white/10 bg-ink-800 transition hover:border-white/30"
+      className="group relative block aspect-[3/4] overflow-hidden bg-ink-800"
     >
-      <MemberPhoto member={member} sizes="200px" className="grayscale-[40%] group-hover:scale-105 group-hover:grayscale-0" />
+      <MemberPhoto member={member} sizes="200px" className="group-hover:scale-[1.03]" />
       <div className="absolute inset-0 bg-linear-to-t from-ink-950/90 via-transparent to-transparent" aria-hidden />
-      <span className="absolute inset-x-0 bottom-0 p-3 font-display text-sm font-semibold text-silver-50">{member.name}</span>
+      <span className="absolute inset-x-0 bottom-0 p-3 font-display text-2xl leading-none text-silver-50 transition-colors group-hover:text-brick-bright">{member.nickname ?? member.name}</span>
     </Link>
   );
 }
@@ -63,11 +62,11 @@ function ProfileSkeleton() {
   return (
     <div className="px-4 pb-8 pt-28 sm:px-6 sm:pt-36" aria-hidden>
       <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
-        <div className="mx-auto aspect-[3/4] w-full max-w-md animate-pulse rounded-[2rem] bg-white/[0.04]" />
+        <div className="mx-auto aspect-[3/4] w-full max-w-md animate-pulse bg-white/[0.04]" />
         <div className="space-y-4">
-          <div className="h-3 w-40 animate-pulse rounded bg-white/[0.06]" />
-          <div className="h-14 w-72 animate-pulse rounded bg-white/[0.06]" />
-          <div className="h-4 w-full max-w-md animate-pulse rounded bg-white/[0.04]" />
+          <div className="h-3 w-40 animate-pulse bg-white/[0.06]" />
+          <div className="h-14 w-72 animate-pulse bg-white/[0.06]" />
+          <div className="h-4 w-full max-w-md animate-pulse bg-white/[0.04]" />
         </div>
       </div>
     </div>
@@ -96,11 +95,11 @@ async function MemberProfile({ params }: { params: PageProps<"/anggota/[slug]">[
   const birthday = member.birthday ? formatBirthday(member.birthday) : null;
 
   return (
-    <div className="px-4 pb-8 pt-28 sm:px-6 sm:pt-36">
+    <div className="px-5 pb-8 pt-28 sm:px-8 sm:pt-36">
       <div className="mx-auto max-w-6xl">
         <Link
           href={group ? `/anggota#${group.id}` : "/anggota"}
-          className="group inline-flex items-center gap-2 text-sm text-silver-400 transition hover:text-white"
+          className="group inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-silver-400 transition hover:text-brick-bright"
         >
           <ArrowLeft className="size-4 transition group-hover:-translate-x-0.5" aria-hidden />
           Kembali ke {group ? `${group.eyebrow} ${group.title}` : "Anggota"}
@@ -108,52 +107,61 @@ async function MemberProfile({ params }: { params: PageProps<"/anggota/[slug]">[
 
         <div className="mt-8 grid items-center gap-10 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
           <Reveal y={40}>
-            <TiltCard className="mx-auto max-w-md rounded-[2rem]" maxTilt={6}>
-              <div className="relative aspect-[3/4] overflow-hidden rounded-[2rem] border border-white/15 bg-ink-800 shadow-[0_40px_100px_-30px_rgba(74,108,247,0.6)]">
+            <figure className="mx-auto max-w-md">
+              <div className="relative aspect-[3/4] overflow-hidden bg-ink-800">
                 <MemberPhoto member={member} sizes="(min-width: 768px) 448px, 90vw" />
-                <div className="absolute inset-0 bg-linear-to-t from-ink-950/70 via-transparent to-transparent" aria-hidden />
               </div>
-            </TiltCard>
+              <figcaption className="mt-2 flex justify-between text-[10px] uppercase tracking-[0.2em] text-silver-500">
+                <span>{member.name}</span>
+                <span className="tabular-nums">№ {String(index + 1).padStart(2, "0")} / {allMembers.length}</span>
+              </figcaption>
+            </figure>
           </Reveal>
 
           <Reveal delay={0.1}>
-            <p className="text-xs uppercase tracking-[0.35em] text-azure-300">
+            <p className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.28em] text-brick-bright">
+              <span className="h-px w-6 bg-brick-bright" aria-hidden />
               {group ? `${group.eyebrow} ${group.title}` : "KINFOLK"}
             </p>
-            <h1 className="mt-4 animate-shimmer font-display text-5xl font-semibold leading-tight text-chrome sm:text-6xl">
-              {member.name}
+            <h1 className="mt-4 font-display text-7xl leading-[0.85] text-silver-50 sm:text-8xl lg:text-9xl">
+              {member.nickname ?? member.name}
             </h1>
-            {member.nickname ? <p className="mt-2 text-lg text-silver-400">&ldquo;{member.nickname}&rdquo;</p> : null}
+            {member.nickname ? <p className="mt-3 font-serif text-2xl italic text-silver-300">{member.name}</p> : null}
+            {member.funFact ? (
+              <p className="mt-5 max-w-lg border-l-2 border-brick-bright pl-4 font-serif text-2xl italic leading-snug text-brick-bright">
+                &ldquo;{member.funFact}&rdquo;
+              </p>
+            ) : null}
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
               {member.role === "Member" ? (
-                <span className="rounded-full border border-white/20 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-silver-100">
+                <span className="border border-silver-100/25 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-silver-100">
                   {memberLabel(member)}
                 </span>
               ) : (
                 <RoleBadge role={member.role} />
               )}
               {member.position !== member.role ? (
-                <span className="text-sm text-silver-300">{member.position}</span>
+                <span className="text-xs uppercase tracking-[0.18em] text-silver-300">{member.position}</span>
               ) : null}
             </div>
 
             <p className="mt-6 max-w-lg text-base leading-relaxed text-silver-400 sm:text-lg">
-              {member.bio ?? `Bagian dari keluarga besar KINFOLK${group ? ` di ${group.eyebrow} ${group.title}` : ""}. Cerita lengkapnya segera hadir di sini.`}
+              {member.bio ?? `Anak ${group ? `${group.eyebrow} ${group.title}` : "KINFOLK"}. Ceritanya nyusul — lagi ditagih ke orangnya.`}
             </p>
 
             <dl className="mt-6 space-y-2 text-sm text-silver-300">
               {birthday ? (
                 <div className="flex items-center gap-2.5">
                   <dt className="sr-only">Ulang tahun</dt>
-                  <Cake className="size-4 text-azure-300" aria-hidden />
+                  <Cake className="size-4 text-brick-bright" aria-hidden />
                   <dd>Ulang tahun {birthday}</dd>
                 </div>
               ) : null}
               {member.joinedYear ? (
                 <div className="flex items-center gap-2.5">
                   <dt className="sr-only">Bergabung</dt>
-                  <Users className="size-4 text-azure-300" aria-hidden />
+                  <Users className="size-4 text-brick-bright" aria-hidden />
                   <dd>Bergabung sejak {member.joinedYear}</dd>
                 </div>
               ) : null}
@@ -166,18 +174,18 @@ async function MemberProfile({ params }: { params: PageProps<"/anggota/[slug]">[
               {previous ? (
                 <Link
                   href={`/anggota/${memberSlug(previous)}`}
-                  className="group inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm text-silver-200 transition hover:border-white/35 hover:text-white"
+                  className="group inline-flex items-center gap-2 border border-silver-100/20 px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-silver-200 transition hover:border-brick-bright hover:text-brick-bright"
                 >
                   <ArrowLeft className="size-4 transition group-hover:-translate-x-0.5" aria-hidden />
-                  {previous.name}
+                  {previous.nickname ?? previous.name}
                 </Link>
               ) : null}
               {next ? (
                 <Link
                   href={`/anggota/${memberSlug(next)}`}
-                  className="group inline-flex items-center gap-2 rounded-full bg-linear-to-b from-white to-silver-300 px-5 py-2.5 text-sm font-semibold text-ink-950 transition hover:shadow-[0_0_30px_rgba(255,255,255,0.3)]"
+                  className="group inline-flex items-center gap-2 bg-brick-bright px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-coal transition hover:bg-silver-50"
                 >
-                  {next.name}
+                  {next.nickname ?? next.name}
                   <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
                 </Link>
               ) : null}
@@ -187,18 +195,17 @@ async function MemberProfile({ params }: { params: PageProps<"/anggota/[slug]">[
 
         {/* Anggota lain di grup yang sama */}
         {group && siblings.length > 0 ? (
-          <section className="relative mt-24 pt-14" aria-labelledby="siblings-title">
-            <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
+          <section className="relative mt-24 border-t border-silver-100/15 pt-14" aria-labelledby="siblings-title">
             <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
               <div>
-                <p className="text-xs uppercase tracking-[0.35em] text-silver-500">{group.eyebrow}</p>
-                <h2 id="siblings-title" className="mt-2 font-display text-3xl font-semibold text-silver-50">
-                  Anggota lain di {group.title}
+                <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-brick-bright">{group.eyebrow}</p>
+                <h2 id="siblings-title" className="mt-2 font-display text-5xl leading-none text-silver-50">
+                  Satu geng di {group.title}
                 </h2>
               </div>
               <Link
                 href={`/anggota#${group.id}`}
-                className="group inline-flex items-center gap-2 text-sm text-silver-300 transition hover:text-white"
+                className="group inline-flex items-center gap-2 border-b border-silver-50/40 pb-1 text-xs font-semibold uppercase tracking-[0.16em] text-silver-100 transition hover:border-brick-bright hover:text-brick-bright"
               >
                 Lihat semua
                 <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
@@ -210,7 +217,7 @@ async function MemberProfile({ params }: { params: PageProps<"/anggota/[slug]">[
               ))}
             </div>
             <div className="mt-10 flex items-center gap-4">
-              <div className="relative h-16 w-12 shrink-0 overflow-hidden rounded-lg border border-white/15">
+              <div className="relative h-16 w-12 shrink-0 overflow-hidden">
                 <Image src={group.poster.src} alt="" fill sizes="48px" className="object-cover" />
               </div>
               <p className="text-sm text-silver-500">{group.description}</p>

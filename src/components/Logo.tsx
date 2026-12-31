@@ -2,6 +2,8 @@ import Image from "next/image";
 import { cn } from "@/lib/format";
 
 export const LOGO_SRC = "/images/kinfolk-logo.jpeg";
+/** Potongan tulisan logo dengan latar transparan — aman di atas latar apa pun (tanpa blend-mode). */
+const LOGO_WORDMARK_SRC = "/images/kinfolk-logo-alpha.png";
 
 const variantAspect = {
   wordmark: "aspect-[12/5]",
@@ -43,12 +45,12 @@ export default function Logo({
       )}
     >
       <Image
-        src={LOGO_SRC}
+        src={variant === "wordmark" ? LOGO_WORDMARK_SRC : LOGO_SRC}
         alt="KINFOLK"
         fill
         priority={priority}
         sizes={sizes}
-        className="object-cover mix-blend-screen"
+        className={variant === "wordmark" ? "object-contain" : "object-cover mix-blend-screen"}
       />
     </span>
   );

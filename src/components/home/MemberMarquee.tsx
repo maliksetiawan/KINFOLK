@@ -17,7 +17,7 @@ function MemberRow({ members, hidden = false }: { members: Member[]; hidden?: bo
         return (
           <li
             key={member.id}
-            className="group/card relative aspect-[3/4] w-36 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-ink-800 sm:w-48"
+            className="group/card relative aspect-[3/4] w-36 shrink-0 overflow-hidden bg-ink-800 sm:w-48"
           >
             {/* prefetch={false}: marquee berisi 56 link yang terus bergerak — tanpa ini Next.js
                 memuat duluan semua halaman profil sekaligus. */}
@@ -26,6 +26,7 @@ function MemberRow({ members, hidden = false }: { members: Member[]; hidden?: bo
               prefetch={false}
               tabIndex={hidden ? -1 : undefined}
               aria-label={hidden ? undefined : `Lihat profil ${member.name}`}
+              data-cursor="Profil"
               className="absolute inset-0 z-10"
             />
             <Image
@@ -33,7 +34,7 @@ function MemberRow({ members, hidden = false }: { members: Member[]; hidden?: bo
               alt={hidden ? "" : `Foto ${member.name}`}
               fill
               sizes="192px"
-              className="object-cover grayscale-[55%] transition duration-700 group-hover/card:scale-105 group-hover/card:grayscale-0"
+              className="object-cover transition duration-700 group-hover/card:scale-105"
               style={{ objectPosition: focus ? `${focus.x}% ${focus.y}%` : "50% 30%" }}
             />
             <div
@@ -41,8 +42,8 @@ function MemberRow({ members, hidden = false }: { members: Member[]; hidden?: bo
               aria-hidden
             />
             <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4">
-              <p className="font-display text-base font-semibold text-silver-50 sm:text-lg">{member.name}</p>
-              <p className="text-[10px] uppercase tracking-[0.25em] text-silver-400">{memberLabel(member)}</p>
+              <p className="font-display text-xl leading-none text-silver-50 sm:text-2xl">{member.nickname ?? member.name}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-silver-300">{memberLabel(member)}</p>
             </div>
           </li>
         );

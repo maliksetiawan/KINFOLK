@@ -2,8 +2,7 @@ import { features } from "@/config/features";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, HeartHandshake, KeyRound, MessageCircleHeart, ShieldCheck, Sparkles } from "lucide-react";
-import TiltCard from "@/components/motion/TiltCard";
+import { ArrowRight, HeartHandshake, KeyRound, MessageCircleHeart } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import Reveal from "@/components/Reveal";
 import SectionHeading from "@/components/SectionHeading";
@@ -24,32 +23,28 @@ export default function GabungPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Pintu Selalu Terbuka"
-        title="Gabung KINFOLK"
-        description={`Sudah ${totalMemberCount} saudara yang pulang ke rumah ini. Mau jadi yang berikutnya? Begini caranya.`}
+        eyebrow="Gabung · pintunya nggak dikunci"
+        title="Mau ikutan?"
+        description={`Udah ${totalMemberCount} orang di sini. Kalau mau jadi yang berikutnya, gini caranya.`}
       />
 
       {/* ------------------------------------------------------- Langkah */}
-      <section className="px-4 sm:px-6" aria-label="Langkah bergabung">
-        <ol className="mx-auto grid max-w-6xl gap-5 md:grid-cols-3">
+      <section className="px-5 sm:px-8" aria-label="Langkah bergabung">
+        <ol className="mx-auto grid max-w-6xl border-t border-silver-100/15 md:grid-cols-3">
           {joinSteps.map((step, index) => {
             const Icon = stepIcons[index % stepIcons.length];
             return (
-              <li key={step.title}>
-                <Reveal delay={index * 0.1} y={40} className="h-full">
-                  <TiltCard className="rounded-3xl">
-                    <div className="surface relative h-full overflow-hidden rounded-3xl p-7">
-                      <span className="pointer-events-none absolute -right-2 -top-6 font-display text-8xl font-bold text-white/[0.05]" aria-hidden>
-                        0{index + 1}
-                      </span>
-                      <span className="relative flex size-14 items-center justify-center rounded-2xl border border-white/15 bg-linear-to-b from-white/15 to-transparent text-white shadow-[0_0_30px_rgba(111,143,255,0.25)]">
-                        <Icon className="size-6" aria-hidden />
-                      </span>
-                      <p className="relative mt-6 text-xs uppercase tracking-[0.3em] text-azure-300">Langkah {index + 1}</p>
-                      <h2 className="relative mt-2 font-display text-2xl font-semibold text-silver-50">{step.title}</h2>
-                      <p className="relative mt-3 text-sm leading-relaxed text-silver-400 sm:text-base">{step.description}</p>
-                    </div>
-                  </TiltCard>
+              <li
+                key={step.title}
+                className={index > 0 ? "border-b border-silver-100/15 py-8 md:border-b-0 md:border-l md:py-10 md:pl-8" : "border-b border-silver-100/15 py-8 md:border-b-0 md:py-10 md:pr-8"}
+              >
+                <Reveal delay={index * 0.08} className="h-full">
+                  <div className="flex items-center justify-between">
+                    <span className="font-display text-6xl leading-none tabular-nums text-brick-bright">0{index + 1}</span>
+                    <Icon className="size-6 text-silver-400" strokeWidth={1.5} aria-hidden />
+                  </div>
+                  <h2 className="mt-6 font-display text-3xl leading-none text-silver-50">{step.title}</h2>
+                  <p className="mt-3 text-sm leading-relaxed text-silver-400 sm:text-base">{step.description}</p>
                 </Reveal>
               </li>
             );
@@ -58,50 +53,52 @@ export default function GabungPage() {
       </section>
 
       {/* ------------------------------------------------- Pedoman Keluarga */}
-      <section className="relative mt-24 px-4 pt-20 sm:px-6" aria-labelledby="kincode-title">
-        <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
-        <div className="mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+      <section className="relative mt-24 px-5 sm:px-8" aria-labelledby="kincode-title">
+        <div className="mx-auto grid max-w-6xl items-start gap-10 border-t border-silver-100/15 pt-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
           <Reveal>
             <SectionHeading
-              align="left"
-              eyebrow="Pedoman Keluarga"
-              title={<span id="kincode-title">Pedoman Keluarga</span>}
-              description="Aturan sederhana yang menjaga rumah ini tetap hangat untuk semua."
+              eyebrow="Aturan main"
+              title={<span id="kincode-title">Aturan main</span>}
+              description="Nggak banyak. Cuma biar semua betah."
             />
           </Reveal>
-          <ul className="space-y-3">
+          <ol className="border-t border-silver-100/15">
             {kinCode.map((rule, index) => (
               <li key={rule}>
-                <Reveal delay={index * 0.08}>
-                  <div className="surface flex items-start gap-4 rounded-2xl p-5">
-                    <ShieldCheck className="mt-0.5 size-5 shrink-0 text-azure-300" aria-hidden />
+                <Reveal delay={index * 0.06}>
+                  <div className="flex items-start gap-5 border-b border-silver-100/15 py-5">
+                    <span className="font-display text-2xl leading-none tabular-nums text-brick-bright">{String(index + 1).padStart(2, "0")}</span>
                     <p className="text-base leading-relaxed text-silver-200">{rule}</p>
                   </div>
                 </Reveal>
               </li>
             ))}
-          </ul>
+          </ol>
         </div>
       </section>
 
       {/* ------------------------------------------------------------- CTA */}
-      <section className="px-4 pt-24 sm:px-6">
-        <Reveal className="mx-auto max-w-4xl">
-          <div className="surface relative overflow-hidden rounded-[2rem] px-6 py-14 text-center sm:px-12">
-            <div className="pointer-events-none absolute left-1/2 top-0 h-56 w-[40rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-azure-400/30 blur-3xl" aria-hidden />
-            <Sparkles className="relative mx-auto size-7 text-silver-100" aria-hidden />
-            <h2 className="relative mt-5 font-display text-3xl font-semibold text-chrome sm:text-4xl">Siap pulang ke rumah?</h2>
-            <p className="relative mx-auto mt-3 max-w-xl text-sm leading-relaxed text-silver-400 sm:text-base">
-              Kirim DM ke salah satu akun di bawah ini. Para Minister akan menyambutmu.
-            </p>
-            <SocialLinks socials={communityProfile.socials} withLabel className="relative mt-8 justify-center" />
-            <Link
-              href="/anggota"
-              className="group relative mt-6 inline-flex items-center gap-2 text-sm text-silver-300 transition hover:text-white"
-            >
-              Kenalan dulu dengan keluarga
-              <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
-            </Link>
+      <section className="px-5 pt-24 sm:px-8">
+        <Reveal className="mx-auto max-w-6xl">
+          <div className="grid gap-10 bg-brick px-6 py-14 text-coal sm:px-12 sm:py-20 md:grid-cols-[1.4fr_1fr] md:items-end">
+            <h2 className="font-display text-6xl leading-[0.88] sm:text-8xl">Langsung DM aja.</h2>
+            <div>
+              <p className="text-base leading-relaxed text-coal/80">
+                Kirim pesan ke salah satu akun ini. Nanti ada Minister yang bales (biasanya cepet, kadang ketiduran).
+              </p>
+              <SocialLinks
+                socials={communityProfile.socials}
+                withLabel
+                className="mt-6 [&_a]:border-coal/30 [&_a]:text-coal [&_a:hover]:border-coal [&_a:hover]:bg-coal [&_a:hover]:text-paper"
+              />
+              <Link
+                href="/anggota"
+                className="group mt-6 inline-flex items-center gap-2 border-b border-coal/40 pb-1 text-sm font-semibold uppercase tracking-[0.16em] text-coal transition-colors hover:border-coal"
+              >
+                Kenalan dulu
+                <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
+              </Link>
+            </div>
           </div>
         </Reveal>
       </section>

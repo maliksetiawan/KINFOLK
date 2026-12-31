@@ -11,74 +11,73 @@ const latestYear = Math.max(
   ...timelineEvents.map((event) => Number.parseInt(event.year, 10)).filter(Number.isFinite),
 );
 
+const linkClass = "text-silver-300 transition hover:text-brick-bright";
+
 export default function Footer() {
   return (
-    <footer className="relative mt-24 border-t border-white/10 bg-ink-900/60">
-      <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
+    <footer className="relative mt-28 border-t border-silver-100/15">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 pb-10 pt-14 sm:px-8 md:grid-cols-[1.5fr_1fr_1fr]">
         <div>
           <Link href="/" aria-label="KINFOLK — Beranda" className="inline-block">
-            <Logo className="w-44" sizes="176px" />
+            <Logo className="w-52" sizes="208px" />
           </Link>
-          <p className="mt-4 max-w-sm text-sm leading-relaxed text-silver-400">
-            {communityProfile.shortDescription}
+          <p className="mt-4 max-w-sm font-serif text-2xl italic leading-snug text-silver-200">
+            Tempat nongkrong, mabar, dan pulang. Sejak {communityProfile.foundedYear}.
           </p>
         </div>
 
         <div>
-          <h2 className="font-display text-sm font-semibold uppercase tracking-[0.25em] text-silver-200">
-            Jelajahi
-          </h2>
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.28em] text-brick-bright">Jelajahi</h2>
           <ul className="mt-4 space-y-2 text-sm">
             {navItems.map((item) => (
               <li key={item.href}>
-                <Link href={item.href} className="text-silver-400 transition hover:text-white">
+                <Link href={item.href} className={linkClass}>
                   {item.label}
                 </Link>
               </li>
             ))}
             {features.join ? (
               <li>
-                <Link href="/gabung" className="text-silver-400 transition hover:text-white">
+                <Link href="/gabung" className={linkClass}>
                   Gabung KINFOLK
                 </Link>
               </li>
             ) : null}
             {realmsLink ? (
               <li>
-                <Link href={realmsLink.href} className="text-rose-300 transition hover:text-white">
+                <Link href={realmsLink.href} className={linkClass}>
                   KINFOLK: {realmsLink.label}
                 </Link>
               </li>
             ) : null}
             {gameLink ? (
-            <li>
-              <a
-                href={gameLink.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={realmsLink ? "text-silver-400 transition hover:text-white" : "text-azure-300 transition hover:text-white"}
-              >
-                {gameLink.label} ↗<span className="sr-only"> (dibuka di tab baru)</span>
-              </a>
-            </li>
+              <li>
+                <a href={gameLink.href} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                  {gameLink.label} ↗<span className="sr-only"> (dibuka di tab baru)</span>
+                </a>
+              </li>
             ) : null}
           </ul>
         </div>
 
         <div>
-          <h2 className="font-display text-sm font-semibold uppercase tracking-[0.25em] text-silver-200">
-            Terhubung
-          </h2>
-          <p className="mt-4 text-sm text-silver-400">Ikuti cerita KINFOLK di media sosial.</p>
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.28em] text-brick-bright">Terhubung</h2>
+          <p className="mt-4 text-sm text-silver-400">Kabar & foto terbaru ada di sini.</p>
           <SocialLinks socials={communityProfile.socials} withLabel className="mt-4" />
         </div>
       </div>
 
-      <div className="border-t border-white/5">
-        <p className="mx-auto max-w-6xl px-4 py-6 text-center text-xs tracking-wide text-silver-600 sm:px-6">
-          © {features.history ? `${communityProfile.foundedYear}–${latestYear}` : latestYear} {communityProfile.name}. Dibuat dengan rasa
-          kekeluargaan.
+      {/* Wordmark raksasa selebar layar — penutup ala sampul belakang majalah. */}
+      <div className="overflow-hidden px-3 sm:px-6" aria-hidden>
+        <p className="select-none text-center font-display text-[24vw] leading-[0.78] text-silver-100/[0.07]">KINFOLK</p>
+      </div>
+
+      <div className="border-t border-silver-100/10">
+        <p className="mx-auto flex max-w-6xl flex-wrap justify-between gap-2 px-5 py-5 text-xs uppercase tracking-[0.18em] text-silver-500 sm:px-8">
+          <span>
+            © {features.history ? `${communityProfile.foundedYear}–${latestYear}` : latestYear} {communityProfile.name}
+          </span>
+          <span>Dibuat bareng-bareng, pelan-pelan.</span>
         </p>
       </div>
     </footer>

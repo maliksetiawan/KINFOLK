@@ -7,6 +7,7 @@ import { ArrowUpRight, Gamepad2, Menu, Swords, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import ScrollProgress from "@/components/motion/ScrollProgress";
 import { gameLink, navItems, realmsLink } from "@/components/navigation";
+import Logo from "@/components/Logo";
 import { cn } from "@/lib/format";
 
 function subscribeToScroll(callback: () => void): () => void {
@@ -57,29 +58,23 @@ export default function Navbar() {
   const closeMenu = () => setMenuOpen(false);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-2 sm:px-4 sm:pt-3">
+    <header className="fixed inset-x-0 top-0 z-50">
       <nav
         aria-label="Navigasi utama"
         className={cn(
-          "liquid-glass relative mx-auto flex h-14 max-w-6xl items-center justify-between rounded-full pl-5 pr-2 transition-[background-color] duration-500 sm:h-16 sm:pl-7 sm:pr-3",
-          // Di paling atas halaman kacanya lebih bening; saat di-scroll sedikit lebih pekat.
-          scrolled || menuOpen ? "[--glass-tint:0.5]" : "[--glass-tint:0.28]",
-          // Halaman game (Realms of the Abyss): kaca lebih gelap + pendaran ungu/merah tipis di tepinya.
-          pathname.startsWith("/karakter") && "border border-purple-500/20 bg-black/40 backdrop-blur-md [--glass-tint:0.15] shadow-[0_0_24px_-6px_rgba(139,92,246,0.4)]",
+          // Bar editorial datar: garis tipis di bawah, tanpa kaca/pendaran.
+          "relative flex h-14 items-center justify-between border-b px-5 transition-[background-color,border-color] duration-300 sm:h-16 sm:px-8",
+          scrolled || menuOpen ? "border-silver-100/12 bg-ink-950/92 backdrop-blur-sm" : "border-transparent bg-transparent",
+          pathname.startsWith("/karakter") && "border-purple-500/20 bg-black/60",
         )}
       >
         <Link href="/" onNavigate={closeMenu} aria-label="KINFOLK — Beranda" className="shrink-0">
-          {/* Wordmark teks — sama persis dengan kata di intro Beranda, jadi intro mendarat tepat di sini. */}
-          <span
-            data-intro-target
-            className="block whitespace-nowrap font-display text-xl font-semibold leading-none tracking-[0.08em] text-chrome sm:text-2xl"
-          >
-            KINFOLK
-          </span>
+          {/* Logo resmi KINFOLK (latar hitam JPEG menyatu lewat mix-blend-screen). */}
+          <Logo className="w-28 sm:w-36" sizes="144px" priority />
         </Link>
 
         {/* Desktop */}
-        <ul className="hidden items-center gap-0.5 lg:flex">
+        <ul className="hidden items-center gap-1 lg:flex">
           {navItems.map((item) => {
             const active = isActivePath(pathname, item.href);
             return (
@@ -89,14 +84,14 @@ export default function Navbar() {
                   {...lazyPrefetch(item.href)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "relative inline-flex items-center rounded-full px-3.5 py-2 text-sm tracking-wide transition-colors",
-                    active ? "text-white" : "text-silver-400 hover:text-white",
+                    "relative inline-flex items-center px-3 py-2 text-[13px] font-medium uppercase tracking-[0.14em] transition-colors",
+                    active ? "text-silver-50" : "text-silver-400 hover:text-silver-50",
                   )}
                 >
                   {active ? (
                     <motion.span
                       layoutId="nav-active-pill"
-                      className="absolute inset-0 rounded-full border border-white/15 bg-white/[0.06]"
+                      className="absolute inset-x-3 -bottom-px h-[2px] bg-brick-bright"
                       transition={{ type: "spring", stiffness: 380, damping: 32 }}
                       aria-hidden
                     />
@@ -189,12 +184,12 @@ export default function Navbar() {
           aria-expanded={menuOpen}
           aria-controls="mobile-menu"
           aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
-          className="flex size-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-silver-200 transition hover:border-white/30 lg:hidden"
+          className="flex size-10 items-center justify-center border border-silver-100/15 text-silver-200 transition hover:border-silver-100/40 lg:hidden"
         >
           {menuOpen ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
         </button>
 
-        <ScrollProgress className="inset-x-8 bottom-0" />
+        <ScrollProgress className="inset-x-0 -bottom-px" />
       </nav>
 
       {/* Mobile menu */}
@@ -207,9 +202,9 @@ export default function Navbar() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
-            className="liquid-glass relative mx-auto mt-2 max-w-6xl overflow-hidden rounded-3xl [--glass-tint:0.7] lg:hidden"
+            className="relative overflow-hidden border-b border-silver-100/12 bg-ink-950 lg:hidden"
           >
-            <ul className="flex flex-col gap-1 px-4 py-4">
+            <ul className="flex flex-col px-5 py-4">
               {navItems.map((item, index) => {
                 const active = isActivePath(pathname, item.href);
                 return (
@@ -225,10 +220,8 @@ export default function Navbar() {
                       onNavigate={closeMenu}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex items-center justify-between rounded-xl px-4 py-3 font-display text-lg tracking-wide transition-colors",
-                        active
-                          ? "border border-white/15 bg-white/[0.06] text-white"
-                          : "border border-transparent text-silver-400 hover:bg-white/[0.04] hover:text-white",
+                        "flex items-center justify-between border-b border-silver-100/10 py-3 font-display text-3xl transition-colors",
+                        active ? "text-brick-bright" : "text-silver-100 hover:text-brick-bright",
                       )}
                     >
                       <span className="flex items-center gap-2">
@@ -239,7 +232,7 @@ export default function Navbar() {
                           </span>
                         ) : null}
                       </span>
-                      {active ? <span className="size-1.5 rounded-full bg-white" aria-hidden /> : null}
+                      {active ? <span className="text-xs font-sans uppercase tracking-[0.2em] text-silver-400">Di sini</span> : null}
                     </Link>
                   </motion.li>
                 );
