@@ -1,14 +1,15 @@
 import { features } from "@/config/features";
 import type { Metadata, Viewport } from "next";
-import { Cinzel, Geist } from "next/font/google";
+import { Anton, Cinzel, Geist, Instrument_Sans, Instrument_Serif } from "next/font/google";
 import Footer from "@/components/Footer";
 import { LOGO_SRC } from "@/components/Logo";
 import { siteUrl } from "@/config/site";
+import CursorLabel from "@/components/motion/CursorLabel";
+import SmoothScroll from "@/components/motion/SmoothScroll";
 import { Analytics } from "@vercel/analytics/next";
 import MusicPlayer from "@/components/MusicPlayer";
 import AuroraBackground from "@/components/motion/AuroraBackground";
 import MotionProvider from "@/components/MotionProvider";
-import CustomCursor from "@/components/motion/CustomCursor";
 import Navbar from "@/components/Navbar";
 import { communityProfile, soundtrack, soundtrackTracks } from "@/data/kinfolk-data";
 import "./globals.css";
@@ -18,10 +19,16 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
+// Cinzel & Geist hanya untuk halaman game (tema lama, lihat .theme-classic).
 const cinzel = Cinzel({
   variable: "--font-cinzel",
   subsets: ["latin"],
 });
+
+// Desain "editorial zine": judul Anton (seperti poster THE KINFOLK), teks Instrument Sans, aksen Instrument Serif.
+const anton = Anton({ variable: "--font-anton", subsets: ["latin"], weight: "400" });
+const body = Instrument_Sans({ variable: "--font-body", subsets: ["latin"] });
+const accent = Instrument_Serif({ variable: "--font-accent", subsets: ["latin"], weight: "400", style: ["normal", "italic"] });
 
 export const metadata: Metadata = {
   // Isi NEXT_PUBLIC_SITE_URL dengan domain asli saat deploy (mis. https://kinfolk.id).
@@ -51,12 +58,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#050b1a",
+  themeColor: "#0f0c09",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className={`${geistSans.variable} ${cinzel.variable} h-full antialiased`}>
+    <html lang="id" className={`${geistSans.variable} ${cinzel.variable} ${anton.variable} ${body.variable} ${accent.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <MotionProvider>
           <AuroraBackground />
@@ -73,7 +80,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </main>
           <Footer />
           {features.music ? <MusicPlayer playlist={soundtrack} tracks={soundtrackTracks} /> : null}
-          <CustomCursor />
+          <SmoothScroll />
+          <CursorLabel />
           <Analytics />
         </MotionProvider>
       </body>

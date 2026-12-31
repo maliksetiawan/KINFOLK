@@ -59,6 +59,11 @@ export interface Member {
   /** Opsional — tanggal ulang tahun format "MM-DD" (mis. "08-17") untuk Pojok Ulang Tahun. */
   birthday?: string;
   bio?: string;
+  /**
+   * Opsional — satu fakta lucu/khas tentang anggota ini (mis. "Selalu telat 15 menit").
+   * Diisi oleh admin dari cerita asli; kosong = tidak ditampilkan. Jangan diisi karangan.
+   */
+  funFact?: string;
   socials: SocialLink[];
 }
 
@@ -140,27 +145,28 @@ const gallery = (
 
 export const communityProfile: CommunityProfile = {
   name: "KINFOLK",
-  tagline: "Bukan sekadar komunitas — ini keluarga yang kita pilih sendiri.",
+  // Copy ditulis dengan suara anak-anaknya sendiri: santai, apa adanya, tanpa kalimat brosur.
+  tagline: "Awalnya cuma mabar. Eh, keterusan jadi keluarga.",
   shortDescription:
-    "Rumah bagi teman-teman yang tumbuh bersama lewat obrolan larut malam, game, dan pertemuan yang selalu dirindukan.",
+    "Tempat nongkrong, mabar, dan begadang bareng orang-orang yang kebetulan cocok — sejak 2023.",
   description:
-    "Berawal dari obrolan sederhana di Scarlett House, sebuah ruang kecil tempat segelintir teman lama berkumpul, kini kami berevolusi menjadi KINFOLK. Kami adalah keluarga lintas kota yang dipersatukan oleh satu hal: rasa saling memiliki. Pohon dalam logo kami melambangkan akar yang kokoh dan pertumbuhan bersama, sementara kunci menjadi simbol pintu yang selalu terbuka bagi siapa pun yang ingin pulang.",
+    "Dulu kami cuma segelintir teman lama yang sering ngumpul di Scarlett House. Lama-lama makin rame, makin jauh kotanya, dan akhirnya dikasih nama: KINFOLK. Logonya pohon karena kami tumbuh dari akar yang sama, ada kuncinya karena pintunya nggak pernah dikunci — siapa aja boleh pulang ke sini.",
   foundedYear: 2023,
   values: [
     {
-      title: "Akar yang Kuat",
+      title: "Teman dulu, baru yang lain",
       description:
-        "Kami tumbuh dari pertemanan yang tulus. Setiap anggota adalah bagian dari akar yang menopang keluarga ini.",
+        "Semua di sini mulai dari pertemanan yang beneran. Nggak ada yang ikut cuma buat numpang nama.",
     },
     {
-      title: "Pintu yang Terbuka",
+      title: "Nggak ada senior-junior",
       description:
-        "Siapa pun yang datang dengan niat baik selalu disambut. Tidak ada senior atau junior, yang ada hanya saudara.",
+        "Datang dengan niat baik? Langsung duduk, ambil minum. Yang lama sama yang baru sama-sama dipanggil saudara.",
     },
     {
-      title: "Tumbuh Bersama",
+      title: "Online rame, offline lebih rame",
       description:
-        "Dari keseruan mabar di balik layar hingga temu darat lintas kota, kami percaya setiap momen adalah ruang untuk saling menguatkan dan bertumbuh.",
+        "Mabar sampai subuh di voice chat, terus ketemuan beneran lintas kota. Dua-duanya sama pentingnya.",
     },
   ],
   stats: [

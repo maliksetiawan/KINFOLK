@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { features } from "@/config/features";
 import Link from "next/link";
-import { ArrowRight, CalendarClock, KeyRound, Quote, Sparkles, TreeDeciduous, type LucideIcon } from "lucide-react";
-import TiltCard from "@/components/motion/TiltCard";
+import { ArrowRight, KeyRound, Sparkles, TreeDeciduous, type LucideIcon } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import Reveal from "@/components/Reveal";
 import SectionHeading from "@/components/SectionHeading";
@@ -38,24 +37,23 @@ export default function SejarahPage() {
   return (
     <>
       <PageHeader
-        eyebrow={`${communityProfile.foundedYear} — Sekarang`}
-        title="Sejarah KINFOLK"
-        description="Setiap pohon tumbuh dari benih kecil. Inilah kisah bagaimana akar keluarga kami menjalar, era demi era."
+        eyebrow={`Sejarah · ${communityProfile.foundedYear} → sekarang`}
+        title="Gimana ceritanya"
+        description="Dari tujuh orang yang cuma pengen mabar bareng, sampai rame lintas kota. Ini versi lengkapnya."
       />
 
       {/* ====================================================== Asal mula */}
-      <section className="px-4 sm:px-6" aria-labelledby="origin-title">
+      <section className="px-5 sm:px-8" aria-labelledby="origin-title">
         <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
           <Reveal>
             <SectionHeading
-              align="left"
               eyebrow={originStory.eyebrow}
               title={<span id="origin-title">{originStory.title}</span>}
             />
-            <p className="mt-6 font-display text-6xl font-semibold text-chrome sm:text-7xl">
+            <p className="mt-8 font-display text-[9rem] leading-[0.8] text-brick-bright sm:text-[12rem]">
               {communityProfile.foundedYear}
             </p>
-            <p className="mt-2 text-xs uppercase tracking-[0.3em] text-silver-500">Tahun benih ditanam</p>
+            <p className="mt-3 text-[11px] uppercase tracking-[0.22em] text-silver-500">Tahun pertama ngumpul</p>
           </Reveal>
           <div className="space-y-5">
             {originStory.paragraphs.map((paragraph, index) => (
@@ -63,8 +61,8 @@ export default function SejarahPage() {
                 <p
                   className={
                     index === 0
-                      ? "text-lg leading-relaxed text-silver-200 first-letter:float-left first-letter:mr-3 first-letter:font-display first-letter:text-6xl first-letter:font-semibold first-letter:leading-[0.85] first-letter:text-white"
-                      : "text-base leading-relaxed text-silver-400 sm:text-lg"
+                      ? "text-lg leading-relaxed text-silver-200 first-letter:float-left first-letter:mr-3 first-letter:font-display first-letter:text-7xl first-letter:leading-[0.8] first-letter:text-brick-bright"
+                      : "text-base leading-relaxed text-silver-300 sm:text-lg"
                   }
                 >
                   {paragraph}
@@ -76,39 +74,27 @@ export default function SejarahPage() {
       </section>
 
       {/* ============================================== Makna di balik logo */}
-      <section className="relative mt-24 px-4 pt-20 sm:mt-32 sm:px-6" aria-labelledby="logo-meaning-title">
-        <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
+      <section className="relative mt-24 border-t border-silver-100/15 px-5 pt-20 sm:mt-32 sm:px-8" aria-labelledby="logo-meaning-title">
         <div className="mx-auto max-w-6xl">
           <Reveal>
             <SectionHeading
               eyebrow="Identitas"
-              title={<span id="logo-meaning-title">Makna di Balik Logo</span>}
-              description="Setiap ornamen pada logo KINFOLK menyimpan cerita tentang siapa kami dan apa yang kami jaga."
+              title={<span id="logo-meaning-title">Arti logonya</span>}
+              description="Bukan asal gambar. Tiap bagian logo KINFOLK ada ceritanya."
             />
           </Reveal>
-          <ul className="mt-12 grid gap-5 md:grid-cols-3">
+          <ul className="mt-12 grid border-t border-silver-100/15 md:grid-cols-3">
             {logoMeanings.map((meaning, index) => {
               const Icon = symbolIcons[meaning.symbol];
               return (
-                <li key={meaning.title}>
-                  <Reveal delay={index * 0.1} className="h-full">
-                    <TiltCard className="rounded-3xl">
-                      <div className="surface relative h-full overflow-hidden rounded-3xl p-7">
-                        <div
-                          className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-azure-500/20 blur-3xl"
-                          aria-hidden
-                        />
-                        <span className="relative flex size-14 items-center justify-center rounded-2xl border border-white/15 bg-linear-to-b from-white/15 to-transparent text-white shadow-[0_0_30px_rgba(111,143,255,0.25)]">
-                          <Icon className="size-6" aria-hidden />
-                        </span>
-                        <h3 className="relative mt-6 font-display text-2xl font-semibold text-silver-50">
-                          {meaning.title}
-                        </h3>
-                        <p className="relative mt-3 text-sm leading-relaxed text-silver-400 sm:text-base">
-                          {meaning.description}
-                        </p>
-                      </div>
-                    </TiltCard>
+                <li
+                  key={meaning.title}
+                  className={index > 0 ? "border-b border-silver-100/15 py-8 md:border-b-0 md:border-l md:py-10 md:pl-8" : "border-b border-silver-100/15 py-8 md:border-b-0 md:py-10 md:pr-8"}
+                >
+                  <Reveal delay={index * 0.08} className="h-full">
+                    <Icon className="size-7 text-brick-bright" strokeWidth={1.5} aria-hidden />
+                    <h3 className="mt-6 font-display text-3xl leading-none text-silver-50">{meaning.title}</h3>
+                    <p className="mt-3 text-sm leading-relaxed text-silver-400 sm:text-base">{meaning.description}</p>
                   </Reveal>
                 </li>
               );
@@ -118,46 +104,38 @@ export default function SejarahPage() {
       </section>
 
       {/* ======================================================== Timeline */}
-      <section className="relative mt-24 px-4 pt-20 sm:mt-32 sm:px-6" aria-labelledby="timeline-title">
-        <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
-        <Reveal className="mb-16">
+      <section className="relative mt-24 px-5 pt-20 sm:mt-32 sm:px-8" aria-labelledby="timeline-title">
+        <Reveal className="mx-auto mb-14 max-w-6xl">
           <SectionHeading
             eyebrow="Linimasa"
-            title={<span id="timeline-title">Era demi Era</span>}
-            description="Gulir ke bawah dan ikuti bagaimana tujuh teman tumbuh menjadi keluarga besar."
+            title={<span id="timeline-title">Era demi era</span>}
+            description="Scroll pelan-pelan. Garis oranyenya ngikutin."
           />
         </Reveal>
         <Timeline events={timelineEvents} />
       </section>
 
       {/* ======================================================== Tradisi */}
-      <section className="relative mt-24 px-4 pt-20 sm:mt-32 sm:px-6" aria-labelledby="traditions-title">
-        <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
+      <section className="relative mt-24 px-5 pt-20 sm:mt-32 sm:px-8" aria-labelledby="traditions-title">
         <div className="mx-auto max-w-6xl">
           <Reveal>
             <SectionHeading
-              align="left"
-              eyebrow="Yang Terus Dijaga"
-              title={<span id="traditions-title">Tradisi KINFOLK</span>}
-              description="Kebiasaan kecil yang lahir di awal perjalanan dan masih kami rawat sampai hari ini."
+              eyebrow="Yang masih dijalanin"
+              title={<span id="traditions-title">Kebiasaan KINFOLK</span>}
+              description="Ritual kecil dari awal-awal yang sampai sekarang masih jalan."
             />
           </Reveal>
-          <ol className="mt-12 grid gap-4 sm:grid-cols-2">
+          <ol className="mt-12 grid border-t border-silver-100/15 sm:grid-cols-2">
             {traditions.map((tradition, index) => (
-              <li key={tradition.title}>
-                <Reveal delay={(index % 2) * 0.1} className="h-full">
-                  <div className="surface group flex h-full gap-5 rounded-2xl p-6 transition duration-500 hover:border-white/25">
-                    <span className="font-display text-4xl font-semibold leading-none text-white/15 transition duration-500 group-hover:text-white/40">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    <div>
-                      <h3 className="font-display text-xl font-semibold text-silver-50">{tradition.title}</h3>
-                      <p className="mt-1 flex items-center gap-1.5 text-xs uppercase tracking-[0.2em] text-azure-300">
-                        <CalendarClock className="size-3.5" aria-hidden />
-                        {tradition.schedule}
-                      </p>
-                      <p className="mt-3 text-sm leading-relaxed text-silver-400">{tradition.description}</p>
-                    </div>
+              <li key={tradition.title} className="border-b border-silver-100/15 sm:odd:border-r sm:odd:pr-8 sm:even:pl-8">
+                <Reveal delay={(index % 2) * 0.08} className="group flex h-full gap-6 py-8">
+                  <span className="font-display text-5xl leading-none tabular-nums text-silver-100/20 transition-colors duration-500 group-hover:text-brick-bright">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <div>
+                    <h3 className="font-display text-3xl leading-none text-silver-50">{tradition.title}</h3>
+                    <p className="mt-2 text-[11px] uppercase tracking-[0.2em] text-brick-bright">{tradition.schedule}</p>
+                    <p className="mt-3 text-sm leading-relaxed text-silver-400">{tradition.description}</p>
                   </div>
                 </Reveal>
               </li>
@@ -167,28 +145,25 @@ export default function SejarahPage() {
       </section>
 
       {/* ===================================================== Kata keluarga */}
-      <section className="relative mt-24 px-4 pt-20 sm:mt-32 sm:px-6" aria-labelledby="testimonials-title">
-        <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
+      <section className="relative mt-24 px-5 pt-20 sm:mt-32 sm:px-8" aria-labelledby="testimonials-title">
         <div className="mx-auto max-w-6xl">
           <Reveal>
             <SectionHeading
-              eyebrow="Suara Keluarga"
-              title={<span id="testimonials-title">Kata Keluarga</span>}
-              description="Cerita singkat dari mereka yang menjadikan KINFOLK rumah kedua."
+              eyebrow="Kata mereka"
+              title={<span id="testimonials-title">Kata anak-anaknya</span>}
             />
           </Reveal>
-          <ul className="mt-12 grid gap-5 md:grid-cols-3">
+          <ul className="mt-12 grid gap-x-10 gap-y-12 md:grid-cols-3">
             {testimonials.map((testimonial, index) => (
-              <li key={testimonial.author}>
-                <Reveal delay={index * 0.1} className="h-full">
-                  <figure className="surface relative flex h-full flex-col rounded-3xl p-7">
-                    <Quote className="size-8 text-azure-300/60" aria-hidden />
-                    <blockquote className="mt-4 flex-1 font-display text-lg leading-relaxed text-silver-100">
+              <li key={testimonial.author} className={index === 1 ? "md:mt-16" : undefined}>
+                <Reveal delay={index * 0.08} className="h-full">
+                  <figure className="flex h-full flex-col border-t-2 border-brick-bright pt-6">
+                    <blockquote className="flex-1 font-serif text-2xl italic leading-snug text-silver-100">
                       &ldquo;{testimonial.quote}&rdquo;
                     </blockquote>
-                    <figcaption className="mt-6 border-t border-white/10 pt-4">
-                      <p className="text-sm font-medium text-silver-200">{testimonial.author}</p>
-                      <p className="text-xs text-silver-500">{testimonial.detail}</p>
+                    <figcaption className="mt-6 text-[11px] uppercase tracking-[0.2em]">
+                      <span className="font-semibold text-silver-200">{testimonial.author}</span>
+                      <span className="text-silver-500"> · {testimonial.detail}</span>
                     </figcaption>
                   </figure>
                 </Reveal>
@@ -199,17 +174,17 @@ export default function SejarahPage() {
       </section>
 
       {/* ========================================================= Penutup */}
-      <section className="px-4 pt-24 sm:px-6 sm:pt-32">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <p className="font-display text-2xl leading-relaxed text-silver-100 sm:text-3xl">
-            &ldquo;Kisah ini belum selesai — bab berikutnya ditulis bersama setiap saudara baru yang datang.&rdquo;
+      <section className="px-5 pt-28 sm:px-8 sm:pt-36">
+        <Reveal className="mx-auto max-w-6xl border-t border-silver-100/15 pt-12">
+          <p className="max-w-4xl font-display text-5xl leading-[0.92] text-silver-50 sm:text-7xl">
+            Ceritanya belum tamat. <span className="text-brick-bright">Bab berikutnya bisa ada kamu.</span>
           </p>
           <Link
             href="/kegiatan"
-            className="group mt-8 inline-flex items-center gap-2 rounded-full border border-white/15 px-6 py-3 text-sm text-silver-200 transition hover:border-white/35 hover:text-white"
+            className="group mt-10 inline-flex items-center gap-2 border-b border-silver-50/40 pb-1 text-sm font-semibold uppercase tracking-[0.16em] text-silver-50 transition-colors hover:border-brick-bright hover:text-brick-bright"
           >
-            Lihat jejak kegiatan kami
-            <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
+            Lihat foto-foto kegiatan
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
           </Link>
         </Reveal>
       </section>

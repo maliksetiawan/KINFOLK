@@ -35,11 +35,11 @@ export interface FeatureFlags {
 }
 
 export const features: FeatureFlags = {
-  history: true,
+  history: false,
   activities: true,
   communityFacts: true,
   gallery: false,
-  characters: false,
+  characters: true,
   guestbook: false,
   members: true,
   join: true,

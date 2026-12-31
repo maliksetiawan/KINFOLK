@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { ArrowDown, CalendarDays, ChevronDown, Hourglass, Images } from "lucide-react";
+import { ArrowDown, Plus } from "lucide-react";
 import ActivityGallery from "@/components/ActivityGallery";
 import { notFound } from "next/navigation";
-import TiltCard from "@/components/motion/TiltCard";
 import PageHeader from "@/components/PageHeader";
 import Reveal from "@/components/Reveal";
 import SectionHeading from "@/components/SectionHeading";
@@ -29,65 +28,41 @@ export default async function KegiatanPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Jejak Kebersamaan"
-        title="Kegiatan KINFOLK"
-        description="Dari bukber, karaoke, sampai mini gathering — setiap kegiatan adalah cerita. Klik kartu untuk membuka galeri fotonya."
+        eyebrow="Kegiatan · arsip foto"
+        title="Habis ngapain aja"
+        description="Bukber, karaoke, nonton, sampai gathering. Klik salah satu buat buka semua fotonya."
       />
 
       {/* ================================================ Ringkasan per tahun */}
-      <section className="px-4 sm:px-6" aria-labelledby="years-title">
+      <section className="px-5 sm:px-8" aria-labelledby="years-title">
         <div className="mx-auto max-w-6xl">
           <h2 id="years-title" className="sr-only">
             Kegiatan per tahun
           </h2>
-          <ul className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-px border-y border-silver-100/15 bg-silver-100/15 lg:grid-cols-4">
             {[...years].reverse().map((year, index) => {
               const group = activityYears.find((item) => item.year === year);
               const count = group?.albums.length ?? 0;
               const photos = group?.albums.reduce((total, album) => total + album.photos.length, 0) ?? 0;
               return (
-                <li key={year}>
-                  <Reveal delay={index * 0.08} className="h-full">
-                    <TiltCard className="rounded-3xl">
-                      <a
-                        href={`#tahun-${year}`}
-                        aria-label={`Lihat kegiatan ${year}`}
-                        className="surface group relative block h-full overflow-hidden rounded-3xl p-6 transition duration-500 hover:border-white/25 sm:p-7"
-                      >
-                        <div
-                          className="pointer-events-none absolute -right-12 -bottom-12 size-44 rounded-full bg-azure-500/20 blur-3xl"
-                          aria-hidden
-                        />
-                        <CalendarDays
-                          className="pointer-events-none absolute -right-4 -bottom-4 size-28 text-white/[0.04]"
-                          aria-hidden
-                        />
-                        <span className="relative flex size-12 items-center justify-center rounded-2xl border border-white/15 bg-linear-to-b from-white/15 to-transparent text-white">
-                          <CalendarDays className="size-5" aria-hidden />
-                        </span>
-                        <h3 className="relative mt-5 font-display text-3xl font-semibold text-chrome">{year}</h3>
-                        <p className="relative mt-2 text-sm leading-relaxed text-silver-400">
-                          {count ? `${count} kegiatan terdokumentasi.` : "Dokumentasinya sedang kami kumpulkan."}
-                        </p>
-                        <div className="relative mt-5 flex items-center gap-4 border-t border-white/10 pt-4 text-xs text-silver-400">
-                          {count ? (
-                            <span className="flex items-center gap-1.5">
-                              <Images className="size-3.5" aria-hidden />
-                              {photos} foto
-                            </span>
-                          ) : (
-                            <span className="flex items-center gap-1.5 rounded-full border border-azure-300/30 bg-azure-500/15 px-2.5 py-0.5 font-medium tracking-[0.15em] text-azure-300 uppercase">
-                              <Hourglass className="size-3" aria-hidden />
-                              Coming Soon
-                            </span>
-                          )}
-                          <ArrowDown
-                            className="ml-auto size-4 text-silver-500 transition duration-300 group-hover:translate-y-0.5 group-hover:text-white"
-                            aria-hidden
-                          />
-                        </div>
-                      </a>
-                    </TiltCard>
+                <li key={year} className="bg-ink-950">
+                  <Reveal delay={index * 0.06} className="h-full">
+                    <a
+                      href={`#tahun-${year}`}
+                      aria-label={`Lihat kegiatan ${year}`}
+                      className="group block h-full px-5 py-7 transition-colors hover:bg-silver-100/[0.03] sm:px-7"
+                    >
+                      <p className="flex items-center justify-between text-[11px] uppercase tracking-[0.2em] text-silver-500">
+                        <span className="tabular-nums">Roll {String(index + 1).padStart(2, "0")}</span>
+                        <ArrowDown className="size-4 transition group-hover:translate-y-0.5 group-hover:text-brick-bright" aria-hidden />
+                      </p>
+                      <h3 className="mt-4 font-display text-6xl leading-none text-silver-50 sm:text-7xl transition-colors group-hover:text-brick-bright">
+                        {year}
+                      </h3>
+                      <p className="mt-3 text-[11px] uppercase tracking-[0.18em] text-silver-400">
+                        {count ? `${count} kegiatan · ${photos} foto` : "Fotonya nyusul"}
+                      </p>
+                    </a>
                   </Reveal>
                 </li>
               );
@@ -97,14 +72,13 @@ export default async function KegiatanPage() {
       </section>
 
       {/* ======================================================== Galeri */}
-      <section className="relative mt-24 px-4 pt-20 sm:mt-28 sm:px-6" aria-labelledby="gallery-title">
-        <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
+      <section className="relative mt-20 px-5 sm:mt-24 sm:px-8" aria-labelledby="gallery-title">
         <div className="mx-auto max-w-6xl">
           <Reveal className="mb-10">
             <SectionHeading
               eyebrow="Arsip"
-              title={<span id="gallery-title">Galeri Kegiatan</span>}
-              description="Setiap kartu menyimpan cerita dan foto-foto yang bisa kamu jelajahi."
+              title={<span id="gallery-title">Semua roll</span>}
+              description="Sorot fotonya buat ngintip foto berikutnya, klik buat buka semuanya."
             />
           </Reveal>
           <ActivityGallery activities={activities} years={years} />
@@ -112,30 +86,25 @@ export default async function KegiatanPage() {
       </section>
 
       {/* =========================================================== FAQ */}
-      <section className="relative mt-24 px-4 pt-20 sm:mt-28 sm:px-6" aria-labelledby="faq-title">
-        <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
-        <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16">
+      <section className="relative mt-24 px-5 sm:mt-32 sm:px-8" aria-labelledby="faq-title">
+        <div className="mx-auto grid max-w-6xl gap-10 border-t border-silver-100/15 pt-16 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:gap-16">
           <Reveal>
             <SectionHeading
-              align="left"
-              eyebrow="Tanya Jawab"
-              title={<span id="faq-title">Ingin Ikut Kegiatan?</span>}
-              description="Beberapa pertanyaan yang paling sering kami terima dari calon anggota."
+              eyebrow="Tanya jawab"
+              title={<span id="faq-title">Mau ikutan?</span>}
+              description="Yang paling sering ditanyain di DM."
             />
             <SocialLinks socials={communityProfile.socials} withLabel className="mt-8" />
           </Reveal>
-          <div className="space-y-3">
+          <div className="border-t border-silver-100/15">
             {activityFaqs.map((faq, index) => (
               <Reveal key={faq.question} delay={index * 0.06}>
-                <details className="surface group rounded-2xl p-5 transition open:border-white/25 sm:p-6" name="faq">
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-lg font-semibold text-silver-100 [&::-webkit-details-marker]:hidden">
+                <details className="group border-b border-silver-100/15 py-5 sm:py-6" name="faq">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-2xl leading-tight text-silver-100 transition-colors hover:text-brick-bright [&::-webkit-details-marker]:hidden">
                     {faq.question}
-                    <ChevronDown
-                      className="size-5 shrink-0 text-silver-400 transition duration-300 group-open:rotate-180"
-                      aria-hidden
-                    />
+                    <Plus className="size-5 shrink-0 text-brick-bright transition duration-300 group-open:rotate-45" aria-hidden />
                   </summary>
-                  <p className="mt-3 text-sm leading-relaxed text-silver-400 sm:text-base">{faq.answer}</p>
+                  <p className="mt-3 max-w-2xl text-sm leading-relaxed text-silver-400 sm:text-base">{faq.answer}</p>
                 </details>
               </Reveal>
             ))}

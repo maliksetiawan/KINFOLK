@@ -10,7 +10,7 @@ import type { TeamLite, WeekLite } from "@/components/liga/types";
 import { features } from "@/config/features";
 import { supabaseConfig } from "@/config/site";
 import { cn } from "@/lib/format";
-import { LIGA_FACES } from "@/lib/liga-faces";
+import { LIGA_FACES, cutoutKey } from "@/lib/liga-faces";
 import {
   LIGA,
   ligaMatches,
@@ -27,7 +27,6 @@ import {
 } from "@/lib/liga";
 
 /** Foto potongan (tanpa background) hasil olahan: /liga/cutout/<nama-file>.webp */
-const cutoutKey = (avatar: string) => (avatar.split("/").pop() ?? "").replace(/\.[^.]+$/, "").toLowerCase().replace(/ /g, "-");
 
 const oswald = Oswald({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-oswald", display: "swap" });
 const NUM = "font-[family-name:var(--font-oswald)]";

@@ -70,15 +70,15 @@ export function SocialLinks({ socials, className, size = "sm", withLabel = false
               aria-label={label}
               title={label}
               className={cn(
-                "flex items-center justify-center rounded-full border border-white/10 bg-white/[0.03] text-silver-300 transition hover:border-white/30 hover:bg-white/10 hover:text-white",
-                withLabel ? "gap-2.5 px-5 py-2.5 text-sm" : size === "sm" ? "size-8" : "size-10",
+                "flex items-center justify-center border border-silver-100/15 text-silver-300 transition hover:border-brick-bright hover:text-brick-bright",
+                withLabel ? "gap-2.5 px-4 py-2.5 text-sm" : size === "sm" ? "size-8" : "size-10",
               )}
             >
               <Icon className={size === "sm" && !withLabel ? "size-3.5" : "size-4"} />
               {withLabel ? (
                 <span aria-hidden>
-                  <span className="font-medium text-silver-100">{platformLabels[social.platform]}</span>
-                  <span className="ml-1.5 text-silver-500">{social.handle}</span>
+                  <span className="font-semibold">{platformLabels[social.platform]}</span>
+                  <span className="ml-1.5 opacity-60">{social.handle}</span>
                 </span>
               ) : null}
             </a>

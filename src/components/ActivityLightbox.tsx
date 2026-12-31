@@ -161,7 +161,7 @@ export default function ActivityLightbox({
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 40, scale: 0.98 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className="relative flex max-h-[100svh] w-full max-w-6xl flex-col overflow-hidden rounded-t-3xl border border-white/10 bg-ink-900 shadow-[0_0_80px_rgba(255,255,255,0.06)] sm:max-h-[92vh] sm:rounded-3xl lg:flex-row"
+        className="relative flex max-h-[100svh] w-full max-w-6xl flex-col overflow-hidden border border-silver-100/12 bg-ink-900 sm:max-h-[92vh] lg:flex-row"
       >
         {/* --------------------------------------------- Area foto */}
         <div className="relative flex min-h-0 flex-col bg-ink-950 lg:flex-1">
@@ -198,7 +198,7 @@ export default function ActivityLightbox({
                   type="button"
                   onClick={showPrevious}
                   aria-label="Foto sebelumnya"
-                  className="liquid-glass absolute left-3 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-silver-100 transition hover:[--glass-tint:0.7]"
+                  className="bg-ink-950/80 absolute left-3 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center text-silver-100 transition hover:bg-brick-bright hover:text-coal"
                 >
                   <ChevronLeft className="size-5" aria-hidden />
                 </button>
@@ -206,7 +206,7 @@ export default function ActivityLightbox({
                   type="button"
                   onClick={showNext}
                   aria-label="Foto berikutnya"
-                  className="liquid-glass absolute right-3 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-silver-100 transition hover:[--glass-tint:0.7]"
+                  className="bg-ink-950/80 absolute right-3 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center text-silver-100 transition hover:bg-brick-bright hover:text-coal"
                 >
                   <ChevronRight className="size-5" aria-hidden />
                 </button>
@@ -217,7 +217,7 @@ export default function ActivityLightbox({
               <button
                 type="button"
                 onClick={() => setFullView(true)}
-                className="liquid-glass relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-silver-100 transition hover:[--glass-tint:0.7]"
+                className="bg-ink-950/80 relative flex items-center gap-1.5 px-3 py-1.5 text-xs text-silver-100 transition hover:bg-brick-bright hover:text-coal"
               >
                 <Maximize2 className="size-3.5" aria-hidden />
                 Lihat penuh
@@ -225,14 +225,14 @@ export default function ActivityLightbox({
               <a
                 href={downloadInfo(photo.src, activity.title, photoIndex).href}
                 download={downloadInfo(photo.src, activity.title, photoIndex).fileName}
-                className="liquid-glass relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-silver-100 transition hover:[--glass-tint:0.7]"
+                className="bg-ink-950/80 relative flex items-center gap-1.5 px-3 py-1.5 text-xs text-silver-100 transition hover:bg-brick-bright hover:text-coal"
               >
                 <Download className="size-3.5" aria-hidden />
                 Download
               </a>
             </div>
 
-            <span className="liquid-glass absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full px-3 py-1 text-xs tabular-nums text-silver-200">
+            <span className="bg-ink-950/80 absolute bottom-3 left-1/2 z-10 -translate-x-1/2 px-3 py-1 text-xs tabular-nums text-silver-200">
               {photoIndex + 1} / {total}
             </span>
           </div>
@@ -256,9 +256,9 @@ export default function ActivityLightbox({
                       aria-label={`Lihat foto ${index + 1}: ${item.alt}`}
                       aria-current={active ? "true" : undefined}
                       className={cn(
-                        "relative block h-12 w-16 overflow-hidden rounded-lg border transition sm:h-14 sm:w-20",
+                        "relative block h-12 w-16 overflow-hidden border transition sm:h-14 sm:w-20",
                         active
-                          ? "border-white/80 opacity-100"
+                          ? "border-brick-bright opacity-100"
                           : "border-white/10 opacity-50 grayscale hover:opacity-90",
                       )}
                     >
@@ -278,7 +278,7 @@ export default function ActivityLightbox({
             type="button"
             onClick={onClose}
             aria-label="Tutup galeri"
-            className="absolute right-4 top-4 flex size-9 items-center justify-center rounded-full border border-white/15 bg-white/[0.03] text-silver-200 transition hover:border-white/40 hover:text-white"
+            className="absolute right-4 top-4 flex size-9 items-center justify-center border border-silver-100/15 text-silver-200 transition hover:border-brick-bright hover:text-brick-bright"
           >
             <X className="size-4" aria-hidden />
           </button>
@@ -286,7 +286,7 @@ export default function ActivityLightbox({
           {activity.category ? (
             <CategoryBadge category={activity.category} label={activityCategoryLabels[activity.category]} />
           ) : null}
-          <h2 id={titleId} className={cn("pr-8 font-display text-2xl font-semibold leading-snug text-chrome", activity.category && "mt-4")}>
+          <h2 id={titleId} className={cn("pr-8 font-display text-4xl leading-none text-silver-50", activity.category && "mt-4")}>
             {activity.title}
           </h2>
 
@@ -324,7 +324,7 @@ export default function ActivityLightbox({
               <ul className="mt-3 space-y-2">
                 {activity.highlights.map((highlight) => (
                   <li key={highlight} className="flex items-start gap-2.5 text-sm text-silver-300">
-                    <Sparkles className="mt-0.5 size-3.5 shrink-0 text-azure-300" aria-hidden />
+                    <Sparkles className="mt-0.5 size-3.5 shrink-0 text-brick-bright" aria-hidden />
                     {highlight}
                   </li>
                 ))}
@@ -345,7 +345,7 @@ export default function ActivityLightbox({
                     onClick={() => onChangeActivity?.(item, dir)}
                     title={`${label} (Shift + ${dir < 0 ? "←" : "→"})`}
                     className={cn(
-                      "group flex min-w-0 flex-col rounded-2xl border border-white/10 bg-white/[0.03] p-3 transition hover:border-white/30 hover:bg-white/[0.06]",
+                      "group flex min-w-0 flex-col border border-silver-100/12 p-3 transition hover:border-brick-bright",
                       dir < 0 ? "items-start text-left" : "col-start-2 items-end text-right lg:col-start-1",
                     )}
                   >
@@ -444,7 +444,7 @@ function FullPhotoViewer({ src, alt, title, index, total, download, onPrevious, 
           <a
             href={download.href}
             download={download.fileName}
-            className="liquid-glass relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-silver-100 transition hover:[--glass-tint:0.7]"
+            className="bg-ink-950/80 relative flex items-center gap-1.5 px-3 py-1.5 text-xs text-silver-100 transition hover:bg-brick-bright hover:text-coal"
           >
             <Download className="size-3.5" aria-hidden />
             Download
@@ -453,7 +453,7 @@ function FullPhotoViewer({ src, alt, title, index, total, download, onPrevious, 
             type="button"
             onClick={onClose}
             aria-label="Keluar dari tampilan penuh"
-            className="liquid-glass relative flex size-9 items-center justify-center rounded-full text-silver-100 transition hover:[--glass-tint:0.7]"
+            className="bg-ink-950/80 relative flex size-9 items-center justify-center text-silver-100 transition hover:bg-brick-bright hover:text-coal"
           >
             <X className="size-4" aria-hidden />
           </button>
@@ -497,7 +497,7 @@ function FullPhotoViewer({ src, alt, title, index, total, download, onPrevious, 
                 event.stopPropagation();
                 onPrevious();
               }}
-              className="liquid-glass absolute top-1/2 left-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-silver-100 transition hover:[--glass-tint:0.7]"
+              className="bg-ink-950/80 absolute top-1/2 left-3 flex size-11 -translate-y-1/2 items-center justify-center text-silver-100 transition hover:bg-brick-bright hover:text-coal"
             >
               <ChevronLeft className="size-5" aria-hidden />
             </button>
@@ -508,7 +508,7 @@ function FullPhotoViewer({ src, alt, title, index, total, download, onPrevious, 
                 event.stopPropagation();
                 onNext();
               }}
-              className="liquid-glass absolute top-1/2 right-3 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-silver-100 transition hover:[--glass-tint:0.7]"
+              className="bg-ink-950/80 absolute top-1/2 right-3 flex size-11 -translate-y-1/2 items-center justify-center text-silver-100 transition hover:bg-brick-bright hover:text-coal"
             >
               <ChevronRight className="size-5" aria-hidden />
             </button>

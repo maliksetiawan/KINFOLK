@@ -6,7 +6,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Search, UserX, X } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 import MemberCard from "@/components/MemberCard";
-import TiltCard from "@/components/motion/TiltCard";
 import SectionHeading from "@/components/SectionHeading";
 import { memberSlug, type Member, type MemberGroupSection } from "@/data/kinfolk-data";
 import { cn } from "@/lib/format";
@@ -80,14 +79,14 @@ export default function MemberSections({ groups }: MemberSectionsProps) {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Cari nama anggota…"
             autoComplete="off"
-            className="w-full rounded-full border border-white/10 bg-white/[0.04] py-3 pl-11 pr-11 text-sm text-silver-100 placeholder:text-silver-500 transition focus:border-white/35 focus:bg-white/[0.06] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            className="w-full border-0 border-b border-silver-100/20 bg-transparent py-3 pl-11 pr-11 text-base text-silver-100 placeholder:text-silver-500 transition focus:border-brick-bright focus:outline-none [&::-webkit-search-cancel-button]:hidden"
           />
           {query ? (
             <button
               type="button"
               onClick={() => setQuery("")}
               aria-label="Hapus pencarian"
-              className="absolute right-3 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-silver-500 transition hover:bg-white/10 hover:text-white"
+              className="absolute right-3 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center text-silver-500 transition hover:text-silver-50"
             >
               <X className="size-4" aria-hidden />
             </button>
@@ -97,7 +96,7 @@ export default function MemberSections({ groups }: MemberSectionsProps) {
         <div
           role="tablist"
           aria-label="Filter kelompok anggota"
-          className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+          className="no-scrollbar -mx-5 flex gap-6 overflow-x-auto px-5 sm:mx-0 sm:px-0"
         >
           {filters.map((filter) => {
             const active = filter.id === activeFilter;
@@ -109,16 +108,14 @@ export default function MemberSections({ groups }: MemberSectionsProps) {
                 aria-selected={active}
                 onClick={() => setActiveFilter(filter.id)}
                 className={cn(
-                  "relative shrink-0 rounded-full px-4 py-2 text-sm transition-colors",
-                  active
-                    ? "text-ink-950"
-                    : "border border-white/10 text-silver-400 hover:border-white/25 hover:text-white",
+                  "relative shrink-0 py-2 text-[13px] uppercase tracking-[0.16em] transition-colors",
+                  active ? "text-silver-50" : "text-silver-400 hover:text-silver-50",
                 )}
               >
                 {active ? (
                   <motion.span
                     layoutId="member-group-pill"
-                    className="absolute inset-0 rounded-full bg-linear-to-b from-white to-silver-300"
+                    className="absolute inset-x-0 -bottom-px h-[2px] bg-brick-bright"
                     transition={{ type: "spring", stiffness: 380, damping: 32 }}
                     aria-hidden
                   />
@@ -127,8 +124,8 @@ export default function MemberSections({ groups }: MemberSectionsProps) {
                   {filter.label}
                   <span
                     className={cn(
-                      "rounded-full px-1.5 text-[11px]",
-                      active ? "bg-ink-950/10" : "bg-white/10 text-silver-300",
+                      "text-[11px] tabular-nums",
+                      active ? "text-brick-bright" : "text-silver-500",
                     )}
                   >
                     {filter.count}
@@ -153,34 +150,46 @@ export default function MemberSections({ groups }: MemberSectionsProps) {
             aria-labelledby={`${group.id}-title`}
             className="relative mx-auto max-w-6xl scroll-mt-28 pt-12"
           >
-            <div className="absolute inset-x-0 top-0 h-px silver-rule" aria-hidden />
-            <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
-              {/* Poster + judul (sticky di desktop) */}
-              <div className="lg:sticky lg:top-28 lg:self-start">
-                <SectionHeading
-                  align="left"
-                  eyebrow={group.eyebrow}
-                  title={<span id={`${group.id}-title`}>{group.title}</span>}
-                  description={group.description}
-                />
-                <div className="mt-8 flex justify-center lg:justify-start">
-                  <TiltCard className="w-fit rounded-3xl" maxTilt={5}>
-                    <div className="overflow-hidden rounded-3xl border border-white/15 shadow-[0_30px_80px_-30px_rgba(74,108,247,0.45)]">
-                      <Image
-                        src={group.poster.src}
-                        alt={group.poster.alt}
-                        width={group.poster.width}
-                        height={group.poster.height}
-                        sizes="(min-width: 1024px) 460px, 90vw"
-                        className="block h-auto max-h-[70svh] w-auto max-w-full lg:max-h-[calc(100svh-27rem)]"
-                      />
-                    </div>
-                  </TiltCard>
-                </div>
+            <div className="absolute inset-x-0 top-0 h-px bg-silver-100/15" aria-hidden />
+            {/* Judul grup selebar penuh: nama besar di kiri, deskripsi + jumlah di kanan */}
+            <div className="grid items-end gap-6 border-b border-silver-100/15 pb-8 md:grid-cols-[1.2fr_1fr] md:gap-12">
+              <SectionHeading
+                eyebrow={`${group.eyebrow} · № ${String(groups.findIndex((item) => item.id === group.id) + 1).padStart(2, "0")}`}
+                title={<span id={`${group.id}-title`}>{group.title}</span>}
+              />
+              <div className="md:pb-1">
+                <p className="max-w-md font-serif text-xl italic leading-snug text-silver-300">{group.description}</p>
+                <p className="mt-4 text-[11px] uppercase tracking-[0.2em] text-silver-500">
+                  <span className="font-display text-3xl tracking-normal text-brick-bright">{group.members.length}</span> orang
+                  {needle ? " cocok dengan pencarian" : ""}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+              {/* Poster grup — selebar kolom, menempel (sticky) saat kartu anggota di-scroll */}
+              <div className="lg:sticky lg:top-24 lg:self-start">
+                <figure className="group/poster">
+                  <div className="relative overflow-hidden bg-ink-800">
+                    <Image
+                      src={group.poster.src}
+                      alt={group.poster.alt}
+                      width={group.poster.width}
+                      height={group.poster.height}
+                      sizes="(min-width: 1024px) 480px, 100vw"
+                      className="block h-auto max-h-[78svh] w-full object-cover transition-transform duration-[1.2s] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/poster:scale-[1.03] lg:max-h-[calc(100svh-8rem)]"
+                      style={{ objectPosition: group.poster.cardPosition }}
+                    />
+                  </div>
+                  <figcaption className="mt-2 flex justify-between gap-4 text-[10px] uppercase tracking-[0.2em] text-silver-500">
+                    <span>Poster resmi · The Kinfolk {group.title}</span>
+                    <span className="tabular-nums">{group.members.length} orang</span>
+                  </figcaption>
+                </figure>
               </div>
 
               {/* Kartu anggota */}
-              <motion.ul layout className="grid grid-cols-2 gap-3 self-start sm:gap-5">
+              <motion.ul layout className="grid grid-cols-2 gap-x-4 gap-y-8 self-start sm:gap-x-6 sm:gap-y-10">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {group.members.map((member, index) => (
                     <motion.li
@@ -192,15 +201,14 @@ export default function MemberSections({ groups }: MemberSectionsProps) {
                       viewport={{ once: true, margin: "-60px" }}
                       transition={{ duration: 0.5, delay: (index % 2) * 0.08, ease: [0.22, 1, 0.36, 1] }}
                     >
-                      <TiltCard className="rounded-2xl sm:rounded-3xl">
-                        <Link
-                          href={`/anggota/${memberSlug(member)}`}
-                          aria-label={`Lihat profil ${member.name}`}
-                          className="block rounded-2xl sm:rounded-3xl"
-                        >
-                          <MemberCard member={member} sizes="(min-width: 1024px) 320px, 50vw" />
-                        </Link>
-                      </TiltCard>
+                      <Link
+                        href={`/anggota/${memberSlug(member)}`}
+                        aria-label={`Lihat profil ${member.name}`}
+                        data-cursor="Profil"
+                        className={cn("block", index % 2 === 1 && "sm:translate-y-10")}
+                      >
+                        <MemberCard member={member} index={index} sizes="(min-width: 1024px) 320px, 50vw" />
+                      </Link>
                     </motion.li>
                   ))}
                 </AnimatePresence>
@@ -211,17 +219,17 @@ export default function MemberSections({ groups }: MemberSectionsProps) {
       </div>
 
       {visibleGroups.length === 0 ? (
-        <div className="surface mx-auto mt-10 flex max-w-xl flex-col items-center rounded-3xl px-6 py-14 text-center">
+        <div className="mx-auto mt-10 flex max-w-xl flex-col items-center border-y border-silver-100/15 px-6 py-14 text-center">
           <UserX className="size-8 text-silver-500" aria-hidden />
-          <p className="mt-4 font-display text-lg text-silver-200">Anggota tidak ditemukan</p>
-          <p className="mt-1 text-sm text-silver-500">Coba kata kunci lain atau ubah filter.</p>
+          <p className="mt-4 font-display text-3xl text-silver-100">Nggak ketemu</p>
+          <p className="mt-1 text-sm text-silver-500">Coba ketik nama panggilannya, atau ganti filternya.</p>
           <button
             type="button"
             onClick={() => {
               setQuery("");
               setActiveFilter("semua");
             }}
-            className="mt-6 rounded-full border border-white/15 px-5 py-2 text-sm text-silver-200 transition hover:border-white/35 hover:text-white"
+            className="mt-6 border border-silver-100/20 px-5 py-2 text-xs uppercase tracking-[0.18em] text-silver-200 transition hover:border-brick-bright hover:text-brick-bright"
           >
             Reset pencarian
           </button>
